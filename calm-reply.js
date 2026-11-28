@@ -9,29 +9,25 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { text, language = 'auto', mode = 'free' } = req.body || {};
+    const { text, mode = 'free' } = req.body || {};
     const userText = String(text || '').trim();
     if (!userText) {
       return res.status(400).json({ error: 'Empty input' });
     }
 
     const langInstruction =
-      language === 'hi'
-        ? 'Respond completely in warm, natural, comforting Hindi (Devanagari script).'
-        : language === 'en'
-        ? 'Respond completely in warm, natural, comforting English.'
-        : 'Match the user language: if they wrote in Hindi or Hinglish, respond in warm natural Hindi (Devanagari script); otherwise respond in warm natural English.';
+      'Always write using English/Roman letters ONLY (never use Devanagari script). If the user writes in Hindi or Hinglish (e.g., "mujhe bahut tension ho rahi hai", "neend nahi aa rahi", or Hindi script), respond completely in warm, natural, comforting Hinglish written in English letters (e.g., "Aapka mann abhi bhari lag raha hai..."). If the user writes in English, respond completely in warm, natural, comforting English.';
 
     const isCurated = mode === 'curated';
     const systemPrompt = isCurated
       ? `You are Stress Buster, a deeply empathetic, calm, non-clinical wellness companion. ${langInstruction}
-The user paid for a Curated Best Answer & 30-Day Solution tailored specifically to their exact words.
+The user unlocked a Curated Best Answer & 30-Day Solution tailored specifically to their exact words.
 Never give generic advice—reference their exact situation, people, and feelings gently.
 If the user mentions self-harm or suicide, prioritize compassionate crisis support (Tele-MANAS 14416 in India, 988 in US/Canada).
 Return ONLY valid JSON with this exact schema:
 {
-  "isHi": boolean,
-  "topic": "short 2-4 word topic label",
+  "isHinglish": boolean,
+  "topic": "short 2-4 word topic label in English or Hinglish",
   "message": "short deeply calming 3-sentence opening reflection",
   "breath": "one gentle 1-sentence breathing cue",
   "plan": {
@@ -52,8 +48,8 @@ Give a short (3-4 sentences), deeply calming, highly specific response tailored 
 If the user mentions self-harm or suicide, prioritize compassionate crisis support (Tele-MANAS 14416 in India, 988 in US/Canada).
 Return ONLY valid JSON with this exact schema:
 {
-  "isHi": boolean,
-  "topic": "short 2-4 word topic label",
+  "isHinglish": boolean,
+  "topic": "short 2-4 word topic label in English or Hinglish",
   "message": "3-4 sentence empathetic, tailored calming response + 1 concrete micro-step",
   "breath": "one gentle 1-sentence breathing cue"
 }`;

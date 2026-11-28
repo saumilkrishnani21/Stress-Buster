@@ -414,7 +414,7 @@
     <!-- Minimalist Professional Footer -->
     <footer class="relative z-10 pb-2 sm:pb-4 text-center">
       <p class="text-[11px] tracking-wide text-slate-400/95 font-normal">
-        Private &bull; Soothing Audio &amp; Birdsong &bull; English &amp; हिन्दी
+        Private &bull; Soothing Audio &amp; Birdsong &bull; English &amp; Hinglish
       </p>
     </footer>
   </main>
@@ -543,7 +543,7 @@
             </span>
           </div>
           <p id="vent-subtitle" class="text-xs sm:text-sm text-slate-600/90 mt-1 leading-relaxed">
-            Type or speak in English or हिन्दी — whatever is weighing on you.
+            Type or speak in English or Hinglish — whatever is weighing on you.
           </p>
         </div>
         <button
@@ -559,13 +559,9 @@
         </button>
       </div>
 
-      <!-- Language Selector (Auto / English / Hindi) -->
+      <!-- Single Clean Bar (Auto English / Hinglish) -->
       <div class="flex items-center justify-between gap-2 -mt-2">
-        <div class="inline-flex items-center p-0.5 rounded-full bg-white/45 border border-white/65 text-xs" role="group" aria-label="Response language">
-          <button type="button" id="lang-auto" class="lang-btn px-3 py-1 rounded-full font-medium transition bg-slate-800/85 text-white">Auto</button>
-          <button type="button" id="lang-en" class="lang-btn px-3 py-1 rounded-full font-medium transition text-slate-700 hover:bg-white/50">English</button>
-          <button type="button" id="lang-hi" class="lang-btn px-3 py-1 rounded-full font-medium transition text-slate-700 hover:bg-white/50">हिन्दी</button>
-        </div>
+        <span class="text-[11px] text-slate-500/90 px-1">Auto-replies in English or Hinglish</span>
         <button
           id="btn-header-upgrade"
           type="button"
@@ -717,7 +713,7 @@
                 Want a curated best answer &amp; 30-day solution for this question?
               </p>
               <p id="upgrade-cta-desc" class="text-xs text-slate-600 mt-1 leading-relaxed">
-                Unlock a long-form curated answer plus a detailed 30-day (4-week) step-by-step solution plan &amp; daily ritual in English &amp; हिन्दी.
+                Unlock a long-form curated answer plus a detailed 30-day (4-week) step-by-step solution plan &amp; daily ritual in English &amp; Hinglish.
               </p>
             </div>
             <span class="shrink-0 px-2.5 py-1 rounded-full bg-amber-600/15 border border-amber-500/30 text-amber-900 text-xs font-semibold">
@@ -977,9 +973,6 @@
       const ventSubtitle = document.getElementById('vent-subtitle');
       const proBadge = document.getElementById('pro-badge');
       const btnHeaderUpgrade = document.getElementById('btn-header-upgrade');
-      const langAutoBtn = document.getElementById('lang-auto');
-      const langEnBtn = document.getElementById('lang-en');
-      const langHiBtn = document.getElementById('lang-hi');
 
       const curatedSolutionBox = document.getElementById('curated-solution-box');
       const curatedHeading = document.getElementById('curated-heading');
@@ -1914,7 +1907,7 @@
           ventInput.placeholder = 'अभी आपके मन पर क्या भारी लग रहा है?...';
         } else {
           ventTitle.textContent = 'Let it out gently';
-          ventSubtitle.textContent = 'Type or speak in English or हिन्दी — whatever is weighing on you.';
+          ventSubtitle.textContent = 'Type or speak in English or Hinglish — whatever is weighing on you.';
           ventInput.placeholder = "What's on your mind right now?...";
         }
 
@@ -2547,15 +2540,15 @@
         res._fullPlan = plan;
 
         curatedHeading.textContent = res.isHi
-          ? 'क्यूरेटेड सर्वश्रेष्ठ उत्तर और 30-दिन का समाधान'
+          ? 'Curated Best Answer & 30-Day Solution'
           : 'Curated Best Answer & 30-Day Solution';
-        btnCopyPlan.textContent = res.isHi ? '30-दिन का प्लान कॉपी करें' : 'Copy 30-Day Plan';
-        curatedDeepLabel.textContent = res.isHi ? 'विस्तृत क्यूरेटेड उत्तर' : 'Deep Curated Answer';
+        btnCopyPlan.textContent = res.isHi ? 'Copy 30-Day Plan' : 'Copy 30-Day Plan';
+        curatedDeepLabel.textContent = res.isHi ? 'Deep Curated Answer' : 'Deep Curated Answer';
         curatedInsight.textContent = plan.deepAnswer;
-        curatedNowLabel.textContent = res.isHi ? 'अभी के लिए (5-मिनट राहत)' : 'Right Now (5-Minute Reset)';
+        curatedNowLabel.textContent = res.isHi ? 'Abhi Ke Liye (5-Minute Reset)' : 'Right Now (5-Minute Reset)';
         curatedNowText.textContent = plan.nowReset;
         curatedRoadmapLabel.textContent = res.isHi
-          ? 'आपका 30-दिन (4-सप्ताह) का विस्तृत समाधान प्लान'
+          ? 'Aapka 30-Day (4-Week) Solution Plan'
           : 'Your 30-Day (4-Week) Detailed Solution Plan';
 
         curatedSteps.innerHTML = '';
@@ -2586,7 +2579,7 @@
         });
 
         curatedRitualLabel.textContent = res.isHi
-          ? 'दैनिक 2-मिनट शांत अभ्यास (दिन 1–30)'
+          ? 'Daily 2-Minute Calm Ritual (Days 1–30)'
           : 'Daily 2-Minute Check-In Ritual (Days 1–30)';
         curatedRitualText.textContent = plan.ritual;
         curatedMantra.textContent = plan.mantra;
@@ -2712,8 +2705,8 @@
         ].join('\n');
 
         const done = () => {
-          const orig = res.isHi ? '30-दिन का प्लान कॉपी करें' : 'Copy 30-Day Plan';
-          btnCopyPlan.textContent = res.isHi ? '✓ कॉपी हो गया' : '✓ Copied!';
+          const orig = res.isHi ? 'Copy 30-Day Plan' : 'Copy 30-Day Plan';
+          btnCopyPlan.textContent = res.isHi ? '✓ Copied!' : '✓ Copied!';
           setTimeout(() => {
             btnCopyPlan.textContent = orig;
           }, 2200);
@@ -2748,7 +2741,8 @@
       }
 
       function renderCalmResult(result) {
-        aiNoteHeading.textContent = result.isHi ? 'आपके लिए एक शांत संदेश' : 'A quiet note for you';
+        const isHinglish = Boolean(result.isHinglish || result.isHi);
+        aiNoteHeading.textContent = isHinglish ? 'Aapke liye ek shaant note' : 'A quiet note for you';
         aiTopicPill.textContent = result.topic;
         aiAnswerText.textContent = result.message;
         aiBreathNote.textContent = result.breath;
@@ -2760,26 +2754,17 @@
         } else {
           curatedSolutionBox.classList.add('hidden');
           curatedSolutionBox.classList.remove('flex');
-          upgradeCtaTitle.textContent = result.isHi
-            ? 'क्या आप इस सवाल के लिए विस्तृत क्यूरेटेड उत्तर और 30-दिन का समाधान चाहते हैं?'
+          upgradeCtaTitle.textContent = isHinglish
+            ? 'Is sawaal ke liye curated best answer aur 30-day solution chahiye?'
             : 'Want a curated best answer & 30-day solution for this question?';
-          upgradeCtaDesc.textContent = result.isHi
-            ? 'इस सवाल के लिए विस्तृत क्यूरेटेड उत्तर और पूरे 30 दिनों (4 सप्ताह) का व्यावहारिक समाधान प्लान अनलॉक करें — हिन्दी और English दोनों में।'
-            : 'Unlock the full long-form curated answer and detailed 30-day (4-week) step-by-step solution plan for this question in English & हिन्दी.';
-          upgradeSingleBtnText.textContent = result.isHi
-            ? 'क्यूरेटेड उत्तर अनलॉक करें — $4.99 USD'
-            : 'Unlock Curated Answer — $4.99 USD';
+          upgradeCtaDesc.textContent = isHinglish
+            ? 'Apni exact situation ke liye detailed curated answer aur poora 30-day (4-week) calm solution plan unlock karein.'
+            : 'Unlock the full long-form curated answer and detailed 30-day (4-week) step-by-step solution plan for this question.';
+          upgradeSingleBtnText.textContent = 'Unlock Curated Answer — $4.99 USD';
           upgradeCtaCard.classList.remove('hidden');
           upgradeCtaCard.classList.add('flex');
         }
-        btnOpenPlans.addEventListener('click', openPlansModal);
-      btnClosePlans.addEventListener('click', closePlansModal);
-      plansModal.addEventListener('click', (e) => {
-        if (e.target === plansModal) closePlansModal();
-      });
-
-      updateProUI();
-      updateHomeStatsUI();
+        updateProUI();
       }
 
       function selectPaymentMethod(method) {
@@ -2978,7 +2963,7 @@
         }
         const willBeHi = detectHindi(userText);
         aiThinkingLabel.textContent = willBeHi
-          ? 'आपके साथ एक शांत साँस ले रहे हैं...'
+          ? 'Aapke saath ek gehri shaant saans le rahe hain...'
           : 'Taking a quiet breath with you...';
 
         btnSubmitVent.disabled = true;
@@ -3003,7 +2988,7 @@
             const localFallback = generateCalmResponse(userText);
             const merged = {
               ...localFallback,
-              isHi: typeof apiRes.isHi === 'boolean' ? apiRes.isHi : localFallback.isHi,
+              isHi: Boolean(apiRes.isHinglish || apiRes.isHi), isHinglish: Boolean(apiRes.isHinglish || apiRes.isHi),
               topic: apiRes.topic || localFallback.topic,
               message: apiRes.message || localFallback.message,
               breath: apiRes.breath || localFallback.breath,
@@ -3064,9 +3049,6 @@
         if (e.target === ventBackdrop) closeVentSheet();
       });
 
-      langAutoBtn.addEventListener('click', () => setLanguageMode('auto'));
-      langEnBtn.addEventListener('click', () => setLanguageMode('en'));
-      langHiBtn.addEventListener('click', () => setLanguageMode('hi'));
 
       btnHeaderUpgrade.addEventListener('click', openUpgradeModal);
       btnOpenUpgradeSingle.addEventListener('click', openUpgradeModal);
