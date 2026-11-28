@@ -1874,49 +1874,9 @@
 
       // ==================== SMARTER BILINGUAL (EN + HINDI) CALM AI & CURATED PLUS ENGINE ====================
       function detectHindi(text) {
-        if (state.langMode === 'hi') return true;
-        if (state.langMode === 'en') return false;
-        // Devanagari script check
         if (/[\u0900-\u097F]/.test(text)) return true;
-        // Hinglish / Romanized Hindi cues
-        const hinglish = /\b(mujhe|mera|meri|bahut|bohot|tension|pareshan|udaas|udas|neend|nahi|nhi|kya|karu|karoon|samajh|zindagi|thak|gaya|gayi|dil|mann|man|darr|dar|akelapan|akela|akeli|gussa|ronaa|rona|ghar|naukri|kaam|paisa|paise|rishta|pyaar|pyar|dimag|shanti|madad|batao|kaise|kyun|kyu|hoon|hu|hai|hain|raha|rahi)\b/i;
-        const matches = text.match(new RegExp(hinglish.source, 'gi'));
-        return Boolean(matches && matches.length >= 2);
-      }
-
-      function setLanguageMode(mode) {
-        state.langMode = mode;
-        const buttons = [
-          { el: langAutoBtn, key: 'auto' },
-          { el: langEnBtn, key: 'en' },
-          { el: langHiBtn, key: 'hi' }
-        ];
-        buttons.forEach(({ el, key }) => {
-          if (key === mode) {
-            el.classList.add('bg-slate-800/85', 'text-white');
-            el.classList.remove('text-slate-700', 'hover:bg-white/50');
-          } else {
-            el.classList.remove('bg-slate-800/85', 'text-white');
-            el.classList.add('text-slate-700', 'hover:bg-white/50');
-          }
-        });
-
-        if (mode === 'hi') {
-          ventTitle.textContent = 'अपना मन हल्का करें';
-          ventSubtitle.textContent = 'जो भी मन में है, हिन्दी या English में लिखें या बोलें।';
-          ventInput.placeholder = 'अभी आपके मन पर क्या भारी लग रहा है?...';
-        } else {
-          ventTitle.textContent = 'Let it out gently';
-          ventSubtitle.textContent = 'Type or speak in English or Hinglish — whatever is weighing on you.';
-          ventInput.placeholder = "What's on your mind right now?...";
-        }
-
-        // If a response is already visible, seamlessly re-render in the newly chosen language
-        if (state.lastUserText && !aiResponseContainer.classList.contains('hidden')) {
-          const updated = generateCalmResponse(state.lastUserText);
-          state.lastResponse = updated;
-          renderCalmResult(updated);
-        }
+        const hinglish = /\b(mujhe|mera|meri|mere|main|mai|mein|hum|aap|tum|bahut|bohot|bhot|zyada|jyada|thoda|tension|pareshan|pareshani|udaas|udas|dukh|dukhi|neend|nahi|nhi|naa|kya|karu|karoon|karna|samajh|zindagi|thak|thakan|gaya|gayi|gaye|dil|mann|man|darr|dar|akelapan|akela|akeli|gussa|rona|ghar|gharwale|naukri|kaam|paisa|paise|rishta|pyaar|pyar|dimag|shanti|madad|batao|kaise|kyun|kyu|hoon|hu|hai|hain|raha|rahi|rahe|lag|laga|lagta|lagti|yaar|bhai|behen|mummy|papa|maa|baba|shaadi|padhai|pariksha|chinta|bechaini|ghabrahat|uljhan|galti|haar|bekar|sab|kuch|abhi|aaj|kal|raat|din|baat|log|koi|bhi|sirf|bas|kyunki|lekin|aur|ho|hota|hoti|nahin)\b/i;
+        return hinglish.test(text);
       }
 
       function updateProUI() {
@@ -1936,435 +1896,281 @@
         }
       }
 
-      // Extract a clean, human-readable snippet of the user's core concern so replies feel genuinely personal
-      function extractCorePhrase(rawText, isHi) {
-        const cleaned = rawText
-          .replace(/\s+/g, ' ')
-          .replace(/[!?।]+$/g, '')
-          .trim();
+      // Extract a clean, human-readable snippet of the user's core concern
+      function extractCorePhrase(rawText) {
+        const cleaned = rawText.replace(/\s+/g, ' ').replace(/[!?]+$/g, '').trim();
         if (!cleaned) return '';
-
-        // Strip common conversational openers to isolate the actual issue
         let core = cleaned
-          .replace(/^(i am |i’m |im |i feel |i've been |ive been |feeling |so |really |very |just |today |right now |lately |honestly |basically )+/i, '')
-          .replace(/^(mujhe |main |mai |mein |mera |meri |mere |aaj |abhi |bahut |bohot |मैं |मुझे |मेरा |मेरी |आज |अभी |बहुत )+/i, '')
+          .replace(/^(i am |i'm |im |i feel |i've been |ive been |feeling |so |really |very |just |today |right now |lately |honestly |basically )+/i, '')
+          .replace(/^(mujhe |main |mai |mein |mera |meri |mere |aaj |abhi |bahut |bohot |bhot )+/i, '')
           .trim();
-
-        // Keep it concise (max ~9 words) for natural mirroring
         const words = core.split(' ');
-        if (words.length > 9) {
-          core = words.slice(0, 9).join(' ') + '...';
-        }
+        if (words.length > 9) core = words.slice(0, 9).join(' ') + '...';
         return core || cleaned.slice(0, 60);
       }
 
-      // Deep multi-dimensional analyzer for the user's exact input
       function analyzeUserInput(rawText) {
         const text = rawText.trim();
         const lower = text.toLowerCase();
         const isHi = detectHindi(text);
-        const isQuestion = text.includes('?') || /^(how|why|what|should|can|will|is it|kaise|kyun|kyu|kya|क्या|कैसे|क्यों)\b/i.test(text);
+        const isQuestion = text.includes('?') || /^(how|why|what|should|can|will|is it|kaise|kyun|kyu|kya)\b/i.test(text);
 
-        // 1. Detect specific people mentioned
         const peopleMatchers = [
-          { key: 'boss', test: /\b(boss|manager|supervisor|lead|ceo|client|बॉस|मैनेजर)\b/i, en: 'your manager', hi: 'आपके मैनेजर या बॉस' },
-          { key: 'coworker', test: /\b(coworker|colleague|teammate|team|office people|सहकर्मी|टीम)\b/i, en: 'your workplace team', hi: 'ऑफिस के लोगों' },
-          { key: 'parents', test: /\b(parents|mom|mother|dad|father|papa|mummy|maa|mata|pita|माता|पिता|मम्मी|पापा|माँ)\b/i, en: 'your parents', hi: 'आपके माता-पिता' },
-          { key: 'partner', test: /\b(partner|husband|wife|boyfriend|girlfriend|bf|gf|spouse|fiance|pati|patni|पति|पत्नी)\b/i, en: 'your partner', hi: 'आपके पार्टनर' },
-          { key: 'ex', test: /\b(ex|ex-boyfriend|ex-girlfriend|breakup|broke up|divorce|ब्रेकअप|तलाक)\b/i, en: 'someone you loved', hi: 'एक पुराने रिश्ते' },
-          { key: 'friend', test: /\b(friend|friends|bestie|dost|दोस्त|मित्र)\b/i, en: 'your friend', hi: 'आपके दोस्त' },
-          { key: 'family', test: /\b(family|relatives|in-laws|brother|sister|sibling|gharwale|parivar|परिवार|घरवाले)\b/i, en: 'your family', hi: 'आपके परिवार' },
-          { key: 'child', test: /\b(kid|kids|child|children|son|daughter|baby|bacha|bachhe|बच्चे|बेटा|बेटी)\b/i, en: 'your child', hi: 'आपके बच्चे' }
+          { key: 'boss', test: /\b(boss|manager|supervisor|lead|ceo|client)\b/i, en: 'your manager', hi: 'aapke manager ya boss' },
+          { key: 'coworker', test: /\b(coworker|colleague|teammate|team|office people)\b/i, en: 'your workplace team', hi: 'office ke logon' },
+          { key: 'parents', test: /\b(parents|mom|mother|dad|father|papa|mummy|maa)\b/i, en: 'your parents', hi: 'aapke parents' },
+          { key: 'partner', test: /\b(partner|husband|wife|boyfriend|girlfriend|bf|gf|spouse|fiance|pati|patni)\b/i, en: 'your partner', hi: 'aapke partner' },
+          { key: 'ex', test: /\b(ex|ex-boyfriend|ex-girlfriend|breakup|broke up|divorce)\b/i, en: 'someone you loved', hi: 'ek purane rishte' },
+          { key: 'friend', test: /\b(friend|friends|bestie|dost)\b/i, en: 'your friend', hi: 'aapke dost' },
+          { key: 'family', test: /\b(family|relatives|in-laws|brother|sister|sibling|gharwale|parivar)\b/i, en: 'your family', hi: 'aapki family' },
+          { key: 'child', test: /\b(kid|kids|child|children|son|daughter|baby|bacha|bachhe)\b/i, en: 'your child', hi: 'aapke bachche' }
         ];
         const person = peopleMatchers.find((p) => p.test.test(lower)) || null;
 
-        // 2. Detect secondary/contextual amplifiers
         const ctxFlags = {
-          night: /\b(night|3am|2am|tonight|midnight|sleep|insomnia|awake|raat|neend|रात|नींद)\b/i.test(lower),
-          ongoing: /\b(always|every day|everyday|weeks|months|years|forever|so long|hamesha|roz|हमेशा|रोज़|महीनों)\b/i.test(lower),
-          replaying: /\b(replay|replaying|overthink|overthinking|can’t stop thinking|cant stop thinking|loop|stuck in my head|बार-बार सोच)\b/i.test(lower),
-          exhausted: /\b(tired|exhausted|drained|burnout|burnt out|no energy|thak|thakan|थक|थकान)\b/i.test(lower),
-          scared: /\b(scared|terrified|afraid|fear|panic|heart racing|dar|darr|ghabrahat|डर|घबराहट)\b/i.test(lower),
-          conflict: /\b(yelled|shouted|argued|argument|fight|fought|ignored|blamed|disrespected|unfair|jhagda|लड़ाई|झगड़ा|डांटा)\b/i.test(lower)
+          night: /\b(night|3am|2am|tonight|midnight|sleep|insomnia|awake|raat|neend)\b/i.test(lower),
+          ongoing: /\b(always|every day|everyday|weeks|months|years|forever|so long|hamesha|roz)\b/i.test(lower),
+          replaying: /\b(replay|replaying|overthink|overthinking|can't stop thinking|cant stop thinking|loop|stuck in my head|baar baar)\b/i.test(lower)
         };
 
-        // 3. Score granular scenarios so the closest specific match wins (not a vague bucket)
         const scenarios = [
           {
             id: 'work_conflict',
             test: /\b(yelled|shouted|micromanage|criticiz|blamed|toxic|unfair|rejected|fired|laid off|layoff|pip|appraisal)\b.*\b(boss|manager|work|job|office|team|client)\b|\b(boss|manager|client|coworker)\b.*\b(yelled|shouted|angry|toxic|unfair|blamed|rude|pressure|ignored|rejected)\b/i,
             topicEn: 'Workplace Conflict',
-            topicHi: 'ऑफिस में तनाव और अनबन',
-            freeEn: (p, core) =>
-              `Being treated harshly or unfairly by ${p ? p.en : 'someone at work'} hits much harder than ordinary busyness—it shakes your sense of safety and fairness. Because it happened in a professional setting, your mind naturally keeps replaying what was said and wishing you had responded differently. Right now, try one concrete step: write down the factual version of what happened in 3 bullet points (without self-blame) so your brain stops carrying the emotional charge into the rest of your evening.`,
-            freeHi: (p) =>
-              `${p ? p.hi : 'ऑफिस में किसी'} का कठोर या अनुचित व्यवहार सामान्य काम की थकान से कहीं ज़्यादा गहरा चुभता है। ऐसे में दिमाग़ का बार-बार उसी बात को दोहराना स्वाभाविक है। अभी एक छोटा लेकिन असरदार क़दम उठाएं: जो हुआ उसे बिना खुद को दोष दिए सिर्फ़ 3 शांत तथ्यों में लिख लें, ताकि आपका मन उस कड़वाहट को आज की शाम तक न ढोए।`,
+            topicHi: 'Office Tension & Unfairness',
+            freeEn: (p) =>
+              `Being treated harshly or unfairly by ${p ? p.en : 'someone at work'} hits much harder than ordinary busyness—it shakes your sense of safety and fairness. Right now, try one concrete step: write down the factual version of what happened in 3 bullet points without self-blame so your brain stops carrying that tension into your evening.`,
+            freeHi: (p, core) =>
+              `${p ? p.hi : 'Office mein kisi'} ka harsh ya unfair behaviour normal kaam ki thakan se kahin zyada chubhta hai, aur "${core}" ko lekar mann ka upset hona bilkul natural hai. Abhi ek chhota practical step lo: jo hua use bina khud ko blame kiye sirf 3 simple points mein note kar lo, taaki aapka dimag poori shaam wahi baat replay na karta rahe.`,
             breathEn: 'Drop your shoulders away from your ears and let out one long exhale—you are off the clock in this moment.',
-            breathHi: 'अपने कंधे ढीले छोड़ें और एक लंबी साँस बाहर निकालें—इस पल आप हर दबाव से मुक्त हैं।',
-            scriptEn: 'Try keeping this calm phrase ready for work: "I want to make sure we solve this well—let’s look at the specific next steps together."',
-            scriptHi: 'काम पर शांत सीमा रखने के लिए यह वाक्य याद रखें: "मैं इसे सही तरह से सुलझाना चाहता हूँ—आइए अगले स्पष्ट क़दमों पर बात करें।"',
+            breathHi: 'Apne shoulders dheele chhodo aur ek lambi saans bahar nikalo — is pal aap office ke har pressure se free ho.',
+            scriptEn: 'Keep this calm phrase ready: "I want to make sure we solve this well—let’s look at the specific next steps together."',
+            scriptHi: 'Calm boundary ke liye yeh line yaad rakho: "Main chahta hoon ki yeh kaam achhe se solve ho — chaliye clear next steps decide karte hain."',
             stepsEn: [
-              'Decompression Ritual: Spend 5 minutes right after work changing clothes, washing your face, and mentally closing the workday so workplace tension doesn’t follow you home.',
-              'Document & Separate: Keep a brief, calm private log of key work facts and boundaries—separating your professional role from your personal self-worth.',
-              'Reclaim Agency: Choose one concrete boundary or career option (a calm 1:1 conversation, clearer deadlines, or quietly refreshing your resume) so you feel back in control.'
+              'Decompression Ritual: Spend 5 minutes right after work washing your face and mentally closing the workday.',
+              'Document & Separate: Keep a brief, calm private log of key work facts—separating your role from your self-worth.',
+              'Reclaim Agency: Choose one concrete boundary or career option so you feel back in control.'
             ],
             stepsHi: [
-              'काम के बाद 5-मिनट विराम: ऑफिस के तुरंत बाद हाथ-मुँह धोएं और 5 मिनट शांत बैठकर काम का तनाव वहीं समाप्त करें।',
-              'तथ्यों को अलग रखें: अपनी मेहनत और मुख्य बातों का शांत रिकॉर्ड रखें—किसी के व्यवहार को अपनी क़ाबिलियत का पैमाना न बनने दें।',
-              'नियंत्रण वापस लें: एक ठोस सीमा या विकल्प चुनें (शांत बातचीत, स्पष्ट समय-सीमा, या नए अवसर देखना) ताकि आप बेबस महसूस न करें।'
+              '5-Minute Decompression: Office ke turant baad muh dho kar 5 minute shaant baitho taaki kaam ka stress ghar na aaye.',
+              'Facts Alag Rakho: Apne kaam aur achievements ka ek simple note rakho — kisi ke mood ko apni worth mat banne do.',
+              'Control Wapas Lo: Ek clear boundary ya career step choose karo taaki aap helpless feel na karo.'
             ],
             mantraEn: '"Someone else’s tone reflects their stress, not my worth."',
-            mantraHi: '"किसी और का कठोर लहजा उनका तनाव दिखाता है, मेरी क़ीमत नहीं।"'
+            mantraHi: '"Kisi aur ka harsh tone unka stress dikhata hai, meri value nahi."'
           },
           {
             id: 'exam_study',
-            test: /\b(exam|exams|test|study|studying|grades|marks|college|university|assignment|thesis|interview|placement|padhai|pariksha)\b|पढ़ाई|परीक्षा|इंटरव्यू|नंबर/i,
-            topicEn: 'Exams, Studies & Career Prep',
-            topicHi: 'पढ़ाई और परीक्षा का दबाव',
+            test: /\b(exam|exams|test|study|studying|grades|marks|college|university|assignment|thesis|interview|placement|padhai|pariksha)\b/i,
+            topicEn: 'Exams & Study Pressure',
+            topicHi: 'Padhai & Exam Pressure',
             freeEn: (p, core) =>
-              `Preparing under high stakes around "${core}" can make every minute feel like a countdown. When pressure spikes, the brain actually absorbs less—not because you aren’t capable, but because fear crowds out focus. Your best move right now is to shrink the whole syllabus or goal down to one single 25-minute block on just one topic, then take a guilt-free 5-minute walk.`,
-            freeHi: () =>
-              'पढ़ाई, परीक्षा या इंटरव्यू के दबाव में हर मिनट भारी लगता है। जब डर बढ़ता है, तो दिमाग़ की याद रखने की क्षमता कम हो जाती है—यह आपकी कमी नहीं, बस तनाव का असर है। अभी सबसे अच्छा क़दम यह है कि पूरे सिलेबस की चिंता छोड़कर केवल एक छोटे टॉपिक को 25 मिनट शांति से पढ़ें, और फिर 5 मिनट का हल्का ब्रेक लें।',
+              `Preparing under high stakes around "${core}" can make every minute feel like a countdown. Right now, shrink the whole syllabus down to one single 25-minute block on just one topic, then take a guilt-free 5-minute break.`,
+            freeHi: (p, core) =>
+              `"${core}" ko lekar padhai ya exam ka pressure feel hona bilkul samajh aata hai — jab darr badhta hai toh dimag kam absorb karta hai. Abhi poore syllabus ki tension chhod kar sirf ek chhote topic par 25 minute calmly focus karo, aur uske baad 5 minute ka guilt-free break lo.`,
             breathEn: 'Inhale steadily for 4 seconds, exhale for 6—a calm brain recalls far more than a rushed one.',
-            breathHi: '4 सेकंड साँस अंदर लें और 6 सेकंड बाहर—शांत दिमाग़ हड़बड़ी वाले दिमाग़ से कहीं बेहतर याद रखता है।',
-            scriptEn: 'Remind yourself before starting: "I don’t need to master everything today; I only need to finish this one 25-minute block."',
-            scriptHi: 'शुरू करने से पहले खुद से कहें: "मुझे आज सब कुछ खत्म नहीं करना है—बस यह एक 25 मिनट का सत्र शांति से पूरा करना है।"',
+            breathHi: '4 second saans andar lo aur 6 second bahar — shaant dimag tension wale dimag se kahin zyada yaad rakhta hai.',
+            scriptEn: 'Tell yourself before starting: "I only need to finish this one 25-minute block."',
+            scriptHi: 'Start karne se pehle khud se kaho: "Mujhe aaj sab khatam nahi karna, bas yeh ek 25-minute block shaanti se poora karna hai."',
             stepsEn: [
-              'Single-Block Focus: Use one 25-minute focused timer followed by a 5-minute screen-free break—never study while staring at the whole remaining mountain.',
-              'Active Recall Over Re-Reading: At the end of each session, close your notes and write 3 key takeaways from memory so confidence builds visibly.',
-              'Protect Sleep Before Peak Days: Lock in a non-negotiable sleep cutoff—sleep is when your brain actually consolidates what you studied.'
+              'Single-Block Focus: Use one 25-minute focused timer followed by a 5-minute screen-free break.',
+              'Active Recall: Close your notes after each session and write 3 key takeaways from memory.',
+              'Protect Sleep: Lock in a steady sleep cutoff so your brain actually consolidates what you studied.'
             ],
             stepsHi: [
-              '25-मिनट फ़ोकस नियम: एक बार में सिर्फ़ एक टॉपिक पर 25 मिनट ध्यान दें और फिर 5 मिनट बिना फ़ोन के आराम करें।',
-              'लिखकर दोहराएं: हर सत्र के बाद किताब बंद करके 3 मुख्य बातें याद से लिखें—इससे आत्मविश्वास तेज़ी से बढ़ता है।',
-              'नींद की रक्षा करें: देर रात तक जागने के बजाय तय समय पर सोएं, क्योंकि नींद में ही दिमाग़ पढ़ा हुआ पक्का करता है।'
+              '25-Minute Focus Rule: Ek baar mein sirf ek topic par 25 minute lagao aur phir 5 minute bina phone ke break lo.',
+              'Likhkar Revise Karo: Har session ke baad notes band karke 3 main points yaad se likho — confidence turant badhega.',
+              'Neend Ko Protect Karo: Late-night panic ki jagah proper neend lo, kyunki neend mein hi dimag padha hua lock karta hai.'
             ],
             mantraEn: '"Steady daily focus beats last-minute panic every single time."',
-            mantraHi: '"रोज़ की शांत और नियमित मेहनत, घबराहट से कहीं ज़्यादा बड़े परिणाम देती है।"'
-          },
-          {
-            id: 'health_worry',
-            test: /\b(health|sick|illness|pain|doctor|hospital|symptom|symptoms|diagnosis|report|test results|surgery|medical|headache|chest pain|bimari|tabiyat)\b|बीमारी|तबीयत|डॉक्टर|अस्पताल|दर्द|रिपोर्ट/i,
-            topicEn: 'Health & Body Worry',
-            topicHi: 'स्वास्थ्य और शरीर की चिंता',
-            freeEn: (p, core) =>
-              `Worrying about health—especially around "${core}"—touches our deepest need for safety, so it is completely natural that your mind jumps straight to worst-case scenarios. Right now, notice the difference between what is actually confirmed today and what fear is predicting. Stop searching symptoms online for tonight, write down the exact 2 questions you want to ask a doctor, and give your body genuine rest.`,
-            freeHi: () =>
-              'अपनी या किसी अपने की सेहत की चिंता मन को सबसे ज़्यादा हिला देती है, और दिमाग़ अपने आप सबसे बुरे नतीजे सोचने लगता है। इस पल तथ्य और डर के बीच अंतर देखें। आज रात इंटरनेट पर लक्षण खोजना बंद करें, डॉक्टर से पूछने वाले 2 मुख्य सवाल लिख लें, और अपने शरीर को शांत आराम दें।',
-            breathEn: 'Place a warm hand on your belly and feel it gently rise and fall—your body is working for you right now.',
-            breathHi: 'अपने पेट पर कोमलता से हाथ रखें और साँस के साथ उसके उठने-गिरने को महसूस करें।',
-            scriptEn: 'When your mind spirals to worst-case outcomes, gently tell it: "I will deal with real facts with my doctor, not imagined headlines tonight."',
-            scriptHi: 'जब मन बुरे ख़्यालों में जाए, तो खुद से कहें: "मैं केवल वास्तविक तथ्यों और डॉक्टर की सलाह पर भरोसा करूँगा, डर की कहानियों पर नहीं।"',
-            stepsEn: [
-              'Zero Symptom-Googling Rule: Replace late-night searching with a 2-minute note of concrete facts and questions for your healthcare provider.',
-              'Gentle Body Care Anchor: Focus on one controllable daily pillar—hydration, a 10-minute gentle walk, or consistent sleep—so your nervous system feels supported.',
-              'Scheduled Check-In Window: Allow yourself one brief 10-minute window in the daytime to handle appointments or health tasks, keeping evenings for rest and peace.'
-            ],
-            stepsHi: [
-              'इंटरनेट सर्च से दूरी: लक्षण खोजने के बजाय डॉक्टर से पूछने वाले सवाल एक जगह लिखकर मन को शांत करें।',
-              'दैनिक शरीर देखभाल: पानी, 10 मिनट हल्की सैर और समय पर नींद—इनमें से एक आसान आदत रोज़ निभाएं।',
-              'निश्चित समय तय करें: सेहत से जुड़े काम या अपॉइंटमेंट दिन के एक तय समय में निपटाएं और शाम को केवल विश्राम के लिए रखें।'
-            ],
-            mantraEn: '"I choose calm care and real facts over fearful predictions."',
-            mantraHi: '"मैं डर की कल्पनाओं के बजाय शांत देखभाल और वास्तविक तथ्यों को चुनता हूँ।"'
-          },
-          {
-            id: 'family_pressure',
-            test: /\b(marriage|marry|married|wedding|expectations|pressure from|forcing me|control|controlling|disappoint|disappointing)\b.*\b(parents|family|mom|dad|mother|father|relatives|gharwale)\b|\b(parents|family|mom|dad|mother|father|relatives|gharwale)\b.*\b(pressure|expect|marriage|marry|career|control|understand|disappoint|comparing|compare)\b|शादी|माता-पिता|घरवाले|उम्मीदें/i,
-            topicEn: 'Family Expectations & Boundaries',
-            topicHi: 'परिवार की उम्मीदें और अपनी राह',
-            freeEn: (p) =>
-              `Feeling caught between loving ${p ? p.en : 'your family'} and staying true to your own path is one of the heaviest emotional tugs-of-war. Their pressure often comes from their own fear and care, yet you are still the one who has to live inside your daily life. For today, you don’t need to win a debate or make everyone agree—simply remind yourself that taking your time is not disrespect.`,
-            freeHi: (p) =>
-              `${p ? p.hi : 'परिवार'} के प्यार और अपने जीवन के फ़ैसलों के बीच खिंचाव महसूस करना बहुत थका देने वाला होता है। अक्सर उनकी चिंता उनके अपने डर और स्नेह से आती है, लेकिन ज़िंदगी आपको जीनी है। आज सबको तुरंत मनाने का दबाव छोड़ दें—अपना समय लेना किसी का अनादर नहीं है।`,
-            breathEn: 'Take a slow breath in and feel your own steady ground—you can love others and still honor your own pace.',
-            breathHi: 'एक गहरी शांत साँस लें—आप अपनों से प्यार करते हुए भी अपनी गति और राह का सम्मान कर सकते हैं।',
-            scriptEn: 'A calm boundary sentence you can use: "I love and respect your care for me, and I need a little space to make the right decision at my own pace."',
-            scriptHi: 'शांत और सम्मानजनक सीमा के लिए यह वाक्य अपनाएं: "मैं आपकी चिंता और प्यार का सम्मान करता हूँ, लेकिन मुझे सही फ़ैसला अपने समय से लेने की ज़रूरत है।"',
-            stepsEn: [
-              'Separate Love From Obedience: Write down one way you care deeply about your family, and one clear choice that belongs solely to you.',
-              'Practice the Calm Broken-Record Boundary: Keep one respectful, steady 1-sentence answer ready so you don’t get pulled into exhausting circular arguments.',
-              'Build One Independent Anchor: Dedicate regular weekly time to your own goals, friends, or personal space so your identity stays grounded.'
-            ],
-            stepsHi: [
-              'प्यार और दबाव को अलग करें: समझें कि परिवार से स्नेह रखना और अपने जीवन की दिशा खुद चुनना—दोनों एक साथ संभव हैं।',
-              'एक शांत उत्तर तैयार रखें: बार-बार बहस में उलझने के बजाय एक सम्मानजनक और स्थिर वाक्य शांत लहजे में दोहराएं।',
-              'अपना स्वतंत्र समय बचाएं: हर हफ़्ते अपने लक्ष्य, रुचि या शांत स्पेस के लिए पक्का समय निकालें।'
-            ],
-            mantraEn: '"I can love my family deeply and still walk my own honest path."',
-            mantraHi: '"मैं अपने परिवार से प्रेम करते हुए भी अपनी सच्ची राह चुन सकता हूँ।"'
+            mantraHi: '"Roz ki shaant aur steady mehnat last-minute panic se hamesha jeetti hai."'
           },
           {
             id: 'heartbreak_relationship',
-            test: /\b(breakup|broke up|heartbreak|heartbroken|cheated|ex|divorce|unrequited|miss him|miss her|left me|stopped talking|ghosted|lonely|alone|partner|husband|wife|boyfriend|girlfriend|fight|argued|argument|rishta|pyaar|pyar|akela|akeli|jhagda)\b|ब्रेकअप|रिश्ता|प्यार|अकेला|अकेली|अकेलापन|दिल टूट|झगड़ा/i,
+            test: /\b(breakup|broke up|heartbreak|heartbroken|cheated|ex|divorce|unrequited|miss him|miss her|left me|stopped talking|ghosted|lonely|alone|partner|husband|wife|boyfriend|girlfriend|fight|argued|argument|rishta|pyaar|pyar|akela|akeli|jhagda|parents|family|marriage|marry|shaadi)\b/i,
             topicEn: 'Heart & Relationships',
-            topicHi: 'रिश्ते और दिल का दर्द',
+            topicHi: 'Rishte & Dil Ki Baat',
             freeEn: (p, core) =>
-              `When your heart aches over ${p ? p.en : 'someone who matters deeply'}—especially dealing with "${core}"—it can feel like the heaviness sits right in your chest all day. Don't force yourself to have closure or fix the whole relationship tonight. Give yourself one kind boundary right now: pause checking old messages or rehearsing conversations for the next few hours, and let your heart simply rest.`,
-            freeHi: (p) =>
-              `${p ? p.hi : 'किसी अपने'} से जुड़ी पीड़ा, दूरी या अनबन दिल पर सीधा असर करती है। आपको आज रात ही हर सवाल का जवाब या पूरा समाधान नहीं ढूँढना है। अभी खुद के लिए एक कोमल सीमा बनाएं—अगले कुछ घंटों के लिए पुराने मैसेज देखना या मन में बहस दोहराना रोक दें और अपने दिल को थोड़ा विश्राम दें।`,
-            breathEn: 'Rest a gentle hand over your chest and breathe in slowly—offer yourself the exact warmth you give others.',
-            breathHi: 'अपने सीने पर धीरे से हाथ रखें और खुद को वही कोमलता दें जो आप दूसरों को देते हैं।',
-            scriptEn: 'If you need to communicate later, lead gently with: "I care about clarity between us, and I need a calm moment before we talk this through."',
-            scriptHi: 'अगर आगे बात करनी हो, तो शांत शुरुआत करें: "मेरे लिए हमारे बीच शांति ज़रूरी है, मैं थोड़ा संभलकर इस बारे में बात करना चाहता हूँ।"',
+              `When your heart aches over ${p ? p.en : 'someone who matters deeply'} around "${core}", it can feel like a heavy weight sits in your chest all day. Don’t force closure or fix everything tonight—pause checking old messages or replaying arguments for the next few hours and let your heart rest.`,
+            freeHi: (p, core) =>
+              `${p ? p.hi : 'Kisi apne'} se judi baat ("${core}") dil par seedha asar karti hai, aur aise mein mann ka bhari hona bilkul natural hai. Aaj raat hi sab kuch solve karne ya closure dhoondhne ka pressure mat lo — agle kuch ghanton ke liye purane messages check karna ya mann mein debate karna rok do aur apne dil ko thoda sukoon do.`,
+            breathEn: 'Rest a gentle hand over your chest and breathe in slowly—offer yourself the warmth you give others.',
+            breathHi: 'Apne dil par halka haath rakho aur dheere se saans lo — khud ko bhi wahi kindness do jo aap doosron ko dete ho.',
+            scriptEn: 'If you talk later, lead calmly with: "I care about peace between us, and I need a calm moment before we discuss this."',
+            scriptHi: 'Agar aage baat karni ho toh calmly kaho: "Mere liye humare beech shaanti zaroori hai, thoda sambhal kar is par baat karte hain."',
             stepsEn: [
-              '12-Hour Emotional Buffer: Avoid sending heavy late-night texts or re-reading old chats; let raw emotions settle before making relationship moves.',
-              'Name Your Core Need: Journal one honest line—whether you need repair, respectful boundaries, or space to grieve and heal.',
-              'Reconnect With Your Own Center: Rebuild one weekly joy that belongs purely to you—a friend coffee, hobby, or solo walk—so your peace isn’t tied to one person’s mood.'
+              '12-Hour Emotional Buffer: Avoid sending heavy late-night messages while emotions are raw.',
+              'Name Your Core Need: Clarify whether you need honest repair, a respectful boundary, or space to heal.',
+              'Reconnect With Your Center: Rebuild one weekly joy purely for yourself so your peace stays grounded.'
             ],
             stepsHi: [
-              '12-घंटे का शांत विराम: भारी मन से देर रात मैसेज भेजने या पुरानी चैट पढ़ने से रुकें ताकि भावनाएँ स्थिर हो सकें।',
-              'अपनी सच्ची ज़रूरत लिखें: साफ़ करें कि आपको अभी स्पष्ट बातचीत चाहिए, सम्मानजनक सीमा, या अपने दिल को भरने का समय।',
-              'खुद से दोबारा जुड़ें: हर हफ़्ते अपने लिए कोई एक सुकून भरा काम चुनें ताकि आपकी शांति किसी एक इंसान के व्यवहार पर निर्भर न रहे।'
+              '12-Hour Calm Buffer: Heavy mood mein late-night messages ya debates se ruko taaki emotions settle ho sakein.',
+              'Apni Core Need Samjho: Khud se poochho ki aapko abhi clear baat chahiye, ek healthy boundary, ya heal hone ka space.',
+              'Khud Se Dobara Judo: Har week ek aisi chhoti khushi rakho jo sirf aapki ho, taaki aapki shaanti kisi ek mood par depend na kare.'
             ],
             mantraEn: '"My heart deserves gentleness, honesty, and steady respect."',
-            mantraHi: '"मेरा दिल कोमलता, सच्चाई और सम्मान का पूरा हक़दार है।"'
+            mantraHi: '"Mera dil kindness, sachchai aur respect ka poora haqdaar hai."'
           },
           {
             id: 'money_finance',
-            test: /\b(money|bills|rent|debt|loan|emi|finance|financial|broke|afford|cost|expensive|salary|income|savings|business|startup|paisa|paise|karz|udhar)\b|पैसा|पैसे|कर्ज़|उधार|खर्च|वेतन|सैलरी|लोन/i,
-            topicEn: 'Financial Stress & Stability',
-            topicHi: 'आर्थिक दबाव और स्थिरता',
+            test: /\b(money|bills|rent|debt|loan|emi|finance|financial|broke|afford|cost|expensive|salary|income|savings|business|startup|paisa|paise|karz|udhar)\b/i,
+            topicEn: 'Financial Stress',
+            topicHi: 'Paise & Financial Tension',
             freeEn: (p, core) =>
-              `Carrying financial pressure around "${core}" is uniquely exhausting because money worries quietly follow you into every quiet moment. Trying to solve the next five years tonight will only drain the clarity you need. Instead, do one grounding step tomorrow morning: list only your essential next 14 days on one page and pick a single practical lever (one expense to pause, one call to make, or one income step to start).`,
-            freeHi: () =>
-              'पैसों और खर्चों की चिंता इसलिए इतनी थका देने वाली होती है क्योंकि यह हर पल दिमाग़ के पीछे चलती रहती है। आज रात अगले कई सालों की चिंता करने से सिर्फ़ थकान बढ़ेगी। इसके बजाय कल सुबह बस अगले 15 दिनों की ज़रूरी चीज़ें एक कागज़ पर लिखें और केवल एक व्यावहारिक क़दम चुनें।',
-            breathEn: 'Feel both feet steady on the floor—in this exact moment, you are safe and capable of finding your footing.',
-            breathHi: 'ज़मीन पर अपने पैरों की मजबूती महसूस करें—इस पल आप संभले हुए हैं और धीरे-धीरे रास्ता बना लेंगे।',
-            scriptEn: 'Ground yourself with this truth: "Fog creates panic; putting real numbers on paper turns fear into a solvable plan."',
-            scriptHi: 'खुद को यह सच याद दिलाएं: "धुंधलापन डर बढ़ाता है; एक साफ़ कागज़ पर छोटी योजना बनाते ही नियंत्रण लौट आता है।"',
+              `Carrying financial pressure around "${core}" is exhausting because money worries quietly echo behind everything else. Instead of trying to solve the next five years tonight, write down only your next 14 days of essentials tomorrow morning and pick one single practical lever to act on.`,
+            freeHi: (p, core) =>
+              `"${core}" jaisi financial tension isliye itni thaka deti hai kyunki paise ki chinta har waqt dimag ke peeche chalti rehti hai. Aaj raat agle paanch saal ki tension lene se sirf thakan badhegi — kal subah bas agle 14 din ki zaroori cheezein ek page par likho aur sirf ek practical step choose karo.`,
+            breathEn: 'Feel both feet steady on the floor—in this exact moment, you are safe and capable.',
+            breathHi: 'Zameen par apne pairon ki stability feel karo — is pal aap safe ho aur dheere-dheere rasta bana loge.',
+            scriptEn: 'Remind yourself: "Fog creates panic; putting real numbers on paper turns fear into a solvable plan."',
+            scriptHi: 'Khud ko yaad dilao: "Dimag mein confusion darr badhata hai; paper par clear plan likhte hi control wapas aata hai."',
             stepsEn: [
-              '14-Day Visibility Snapshot: Write down only immediate essentials for the next two weeks so your brain stops catastrophizing vague numbers.',
-              'One Concrete Financial Lever: Choose one action per week—negotiating a bill, trimming one recurring leak, or pitching/applying for one new income stream.',
-              'Weekly 15-Minute Money Check-In: Confine financial planning to one calm weekly slot so money anxiety stops hijacking your evenings and sleep.'
+              '14-Day Snapshot: List only immediate essentials for the next two weeks so your mind stops catastrophizing.',
+              'One Practical Lever: Pick one concrete move this week—trimming one leak, negotiating one bill, or exploring one income step.',
+              'Weekly 15-Minute Check-In: Keep money planning to one calm weekly slot so it stops stealing your sleep.'
             ],
             stepsHi: [
-              '15-दिन की स्पष्ट सूची: पूरे भविष्य के बजाय केवल अगले दो हफ़्तों की ज़रूरी बातें लिखें ताकि डर कम हो।',
-              'हर हफ़्ते एक ठोस क़दम: किसी एक खर्च को रोकना, किसी भुगतान पर बात करना, या आय के एक नए रास्ते पर काम शुरू करना।',
-              'साप्ताहिक 15-मिनट समीक्षा: पैसों का हिसाब हफ़्ते में एक तय शांत समय पर करें ताकि यह आपकी हर रात की नींद न छीने।'
+              '14-Day Clear Snapshot: Poore future ki jagah sirf agle 2 weeks ki essentials likho taaki panic kam ho.',
+              'Ek Practical Lever: Is week sirf ek concrete kaam karo — ek extra kharcha roko ya income ka ek chhota step start karo.',
+              'Weekly 15-Minute Slot: Paise ka hisaab week mein ek fixed shaant time par karo taaki aapki har raat ki neend kharab na ho.'
             ],
             mantraEn: '"A tight season is a chapter I can navigate, never a measure of my worth."',
-            mantraHi: '"कठिन आर्थिक दौर एक अस्थायी परिस्थिति है जिसे मैं समझदारी से पार कर लूँगा।"'
+            mantraHi: '"Tight financial time ek phase hai jise main samajhdari se paar kar lunga, yeh meri worth nahi hai."'
           },
           {
             id: 'sleep_insomnia',
-            test: /\b(sleep|insomnia|awake|3am|2am|can’t sleep|cant sleep|tossing|turning|nightmare|neend|so nahi)\b|नींद|जाग|सो नहीं/i,
+            test: /\b(sleep|insomnia|awake|3am|2am|can't sleep|cant sleep|tossing|turning|nightmare|neend|so nahi)\b/i,
             topicEn: 'Rest & Sleeplessness',
-            topicHi: 'नींद और रात की बेचैनी',
+            topicHi: 'Neend & Raat Ki Bechaini',
             freeEn: (p, core) =>
-              `Lying awake exhausted while your mind keeps spinning over "${core}" feels maddening—and the harder you try to force sleep, the more alert your brain becomes. Drop the goal of falling asleep right now and switch to simply resting your body comfortably in the dark. Turn the clock away, soften your jaw and forehead, and let random peaceful images (clouds, warm rain, a quiet garden) drift by without trying to solve anything tonight.`,
-            freeHi: () =>
-              'थके होने के बावजूद नींद न आना और दिमाग़ का लगातार चलते रहना बहुत परेशान करता है—और जितना हम ज़बरदस्ती सोने की कोशिश करते हैं, दिमाग़ उतना ही जागता जाता है। अभी "सोने" का दबाव छोड़ें और बस आँखें बंद करके शरीर को शांत आराम दें। घड़ी और फ़ोन दूर रखें और शांत बादलों की कल्पना करें।',
-            breathEn: 'Let your eyelids, cheeks, and shoulders melt heavily into the pillow on every slow exhale.',
-            breathHi: 'हर धीमी साँस के साथ अपनी पलकों, माथे और शरीर को पूरी तरह ढीला छोड़ दें।',
-            scriptEn: 'Tell your racing mind gently: "My only job tonight is quiet rest; tomorrow’s me will handle tomorrow’s tasks."',
-            scriptHi: 'अपने चलते दिमाग़ से कोमलता से कहें: "आज रात मेरा काम सिर्फ़ आराम करना है; कल के काम कल सुबह संभाले जाएंगे।"',
+              `Lying awake exhausted while your mind keeps spinning over "${core}" is deeply frustrating—and forcing sleep only makes your brain more alert. Drop the pressure to fall asleep right now and simply let your body rest quietly in the dark with the clock turned away.`,
+            freeHi: (p, core) =>
+              `Thake hone ke baad bhi neend na aana aur "${core}" ke baare mein dimag ka lagatar chalna bahut frustrating lagta hai. Abhi zabardasti sone ka pressure chhod do — sirf aankhein band karke shaanti se letna bhi aapki body ko real rest deta hai. Phone aur ghadi door rakho aur dheere-dheere lambi saans chhodo.`,
+            breathEn: 'Let your eyelids, forehead, and shoulders melt heavily into the pillow on every slow exhale.',
+            breathHi: 'Har dheemi saans ke saath apni palkon, forehead aur body ko bilkul dheela chhod do.',
+            scriptEn: 'Tell your mind gently: "My only job tonight is quiet rest; tomorrow’s me will handle tomorrow."',
+            scriptHi: 'Apne dimag se pyar se kaho: "Aaj raat mera kaam sirf aaram karna hai; kal ki baatein kal subah dekhi jayengi."',
             stepsEn: [
-              '15-Minute Worry Park Before Bed: Two hours before sleep, jot down lingering thoughts on paper so your brain knows they won’t be forgotten overnight.',
-              '4-7-8 or Long-Exhale Wind-Down: Dim lights 30 minutes before bed and take 6 slow breaths with an exhale longer than your inhale.',
-              'Consistent Wake Anchor: Keep a steady morning wake time and get 5 minutes of natural daylight right after waking to reset your sleep clock over 30 days.'
+              'Worry Park Before Bed: Jot lingering thoughts on paper 1–2 hours before sleep so your brain stops looping on them.',
+              '30-Minute Wind-Down: Dim screens and take 6 slow breaths with a longer exhale before lying down.',
+              'Morning Daylight Anchor: Get 5 minutes of natural morning light daily to reset your sleep rhythm over 30 days.'
             ],
             stepsHi: [
-              'सोने से पहले विचार उतारें: बिस्तर पर जाने से पहले मन की बातें कागज़ पर लिख दें ताकि दिमाग़ उन्हें रात भर न दोहराए।',
-              '30-मिनट शांत विंड-डाउन: सोने से आधा घंटा पहले तेज़ रोशनी और फ़ोन कम करें और 6 लंबी, धीमी साँसें लें।',
-              'सुबह की रोशनी: अगले 30 दिन एक ही समय पर जागने और सुबह 5 मिनट प्राकृतिक धूप लेने से नींद की लय अपने आप सुधरती है।'
+              'Worry Park Before Bed: Sone se pehle mann ki baatein paper par likh do taaki dimag raat bhar unhe repeat na kare.',
+              '30-Minute Wind-Down: Sone se aadha ghanta pehle bright screen kam karo aur 6 lambi, dheemi saansein lo.',
+              'Morning Sunlight Anchor: Roz subah 5 minute natural roshni lo — 30 din mein aapki sleep cycle khud behtar hone lagegi.'
             ],
             mantraEn: '"Quiet rest restores me even before sleep arrives."',
-            mantraHi: '"शांत विश्राम भी मेरे शरीर को ऊर्जा दे रहा है; नींद अपने आप आ जाएगी।"'
+            mantraHi: '"Shaant aaram bhi mujhe heal kar raha hai; neend apne time par khud aa jayegi."'
           },
           {
             id: 'work_burnout',
-            test: /\b(work|job|boss|deadline|meeting|project|burnout|burnt out|office|career|workload|overworked|kaam|naukri)\b|काम|नौकरी|ऑफिस|थकान/i,
+            test: /\b(work|job|boss|deadline|meeting|project|burnout|burnt out|office|career|workload|overworked|kaam|naukri)\b/i,
             topicEn: 'Work Overload & Burnout',
-            topicHi: 'काम का बोझ और बर्नआउट',
+            topicHi: 'Kaam Ka Bojh & Burnout',
             freeEn: (p, core) =>
-              `Carrying the weight of "${core}" day after day quietly drains your reserves until even small tasks feel like climbing uphill. Right now, your nervous system doesn’t need more self-criticism—it needs a smaller horizon. Pick just ONE high-impact task that will make tomorrow feel lighter, pause everything non-essential for the next few hours, and give yourself permission to step away cleanly when your work block ends.`,
-            freeHi: () =>
-              'लगातार काम के बोझ और उम्मीदों के बीच आपकी ऊर्जा का थक जाना बिल्कुल स्वाभाविक है—जब मन बहुत भर जाता है, तो छोटे काम भी पहाड़ लगने लगते हैं। अभी खुद पर सख़्ती करने के बजाय केवल एक सबसे ज़रूरी काम चुनें, बाक़ी कम ज़रूरी चीज़ों को कल पर टालें, और तय समय पर काम से विराम लें।',
+              `Carrying the weight of "${core}" day after day quietly drains your reserves until even small tasks feel heavy. Pick just ONE high-impact task that makes tomorrow lighter, pause everything non-essential for the next few hours, and step away cleanly when your block ends.`,
+            freeHi: (p, core) =>
+              `"${core}" jaisa kaam ka bojh roz uthane se energy drain hona bilkul natural hai — jab mann bhar jata hai toh chhote kaam bhi pahad lagte hain. Abhi khud par sakhti karne ki jagah sirf EK sabse zaroori kaam chuno, baaki non-urgent cheezein kal par chhodo, aur 5 minute ka shaant break lo.`,
             breathEn: 'Unclench your hands and exhale slowly—nothing urgent will break while you take five quiet minutes.',
-            breathHi: 'अपने हाथ और कंधे ढीले छोड़ें—आपके पाँच मिनट शांत साँस लेने से कुछ नहीं बिगड़ेगा।',
-            scriptEn: 'A polite way to protect your bandwidth: "To make sure I deliver quality on this, which of these two priorities should come first?"',
-            scriptHi: 'अपनी सीमा विनम्रता से रखने के लिए कहें: "ताकि मैं इसे बेहतर ढंग से कर सकूँ, इन दोनों में से पहले किस काम को प्राथमिकता दें?"',
+            breathHi: 'Apne haath aur shoulders dheele chhodo — aapke 5 minute shaant saans lene se kuch nahi bigdega.',
+            scriptEn: 'Protect your bandwidth politely: "To deliver quality on this, which of these two priorities should come first?"',
+            scriptHi: 'Apni limit calmly rakhne ke liye kaho: "Taaki main best quality de sakun, in dono mein se pehle kis task ko priority dein?"',
             stepsEn: [
-              'Daily Rule of One: Each morning, circle just ONE must-do task before opening email or chat so you drive your day instead of reacting to noise.',
-              'Micro-Recovery Breaks: Take two 5-minute screen-free pauses during your workday (stretch, water, window light) to stop stress from compounding.',
-              'Hard Shutdown Ritual: Set a clear daily stop time and close every work tab so your evenings truly rebuild your energy.'
+              'Daily Rule of One: Circle just ONE must-do task each morning before opening chat or email.',
+              'Micro-Recovery Breaks: Take two 5-minute screen-free pauses during your workday.',
+              'Hard Shutdown Ritual: Set a clear daily stop time so your evenings actually rebuild your energy.'
             ],
             stepsHi: [
-              'दिन का एक मुख्य लक्ष्य: हर सुबह ईमेल या चैट से पहले केवल एक सबसे ज़रूरी काम तय करें।',
-              'छोटे विश्राम विराम: काम के बीच दिन में दो बार 5 मिनट स्क्रीन से दूर होकर पानी पिएं और गहरी साँस लें।',
-              'काम बंद करने का समय: शाम को एक निश्चित समय पर काम समेट दें ताकि आपकी रातें सचमुच ऊर्जा लौटा सकें।'
+              'Daily Rule of One: Har subah email ya chat kholne se pehle sirf EK sabse zaroori task decide karo.',
+              'Chhote Recovery Breaks: Din mein do baar 5 minute screen se door hokar paani piyo aur stretch karo.',
+              'Fixed Shutdown Time: Shaam ko kaam band karne ka ek pakka time rakho taaki raat ko energy wapas aa sake.'
             ],
             mantraEn: '"Sustainable pace always outlasts frantic exhaustion."',
-            mantraHi: '"शांत और संतुलित रफ़्तार, थका देने वाली भागदौड़ से हमेशा बेहतर परिणाम देती है।"'
+            mantraHi: '"Shaant aur steady speed hamesha bhagdaud aur thakan se behtar results deti hai."'
           },
           {
             id: 'anxiety_overthinking',
-            test: /\b(anxious|anxiety|panic|overwhelm|overwhelmed|stressed|stress|nervous|racing|scared|fear|worried|worry|overthinking|tension|ghabrahat|bechaini|darr|dar|chinta)\b|तनाव|घबराहट|बेचैनी|चिंता|डर|ओवरथिंकिंग/i,
+            test: /\b(anxious|anxiety|panic|overwhelm|overwhelmed|stressed|stress|nervous|racing|scared|fear|worried|worry|overthinking|tension|ghabrahat|bechaini|darr|dar|chinta|pareshan|pareshani)\b/i,
             topicEn: 'Anxiety & Overthinking',
-            topicHi: 'बेचैनी और ज़्यादा सोचना',
+            topicHi: 'Tension & Overthinking',
             freeEn: (p, core) =>
-              `When your mind latches onto "${core}", it tries to protect you by running every possible scenario at once—which leaves your body feeling tight and exhausted. You don’t have to argue with every anxious thought to quiet it. Right now, interrupt the loop physically: take two short inhales through your nose followed by one long slow sigh out, and name 3 ordinary solid things in the room around you.`,
-            freeHi: () =>
-              'जब मन किसी चिंता या डर में उलझ जाता है, तो वह आपकी सुरक्षा के लिए हर संभावित बुरे नतीजे को बार-बार सोचने लगता है, जिससे शरीर और दिमाग़ दोनों थक जाते हैं। अभी हर विचार से लड़ने के बजाय शारीरिक रूप से इस चक्र को तोड़ें: नाक से दो छोटी साँसें लेकर मुँह से एक लंबी साँस बाहर छोड़ें, और कमरे की 3 शांत चीज़ों को ध्यान से देखें।',
+              `When your mind latches onto "${core}", it runs every worst-case scenario at once trying to protect you—leaving your body tight and tired. Interrupt the loop physically right now: take two short inhales through your nose, one long slow sigh out through your mouth, and notice 3 solid objects around you.`,
+            freeHi: (p, core) =>
+              `Jab dimag "${core}" par atak jata hai, toh woh aapko bachane ke chakkar mein har bura scenario ek saath chalane lagta hai, jisse body aur mann dono thak jaate hain. Abhi har thought se ladne ki jagah body ko signal do: naak se do chhoti saansein andar lo, muh se ek lambi dheemi saans bahar chhodo, aur apne aas-paas ki 3 shaant cheezein dekho.`,
             breathEn: 'Inhale gently for 4 counts, hold for 1, and let the exhale drift out slowly for 6.',
-            breathHi: '4 गिनती तक धीरे से साँस अंदर लें, 1 पल रुकें, और 6 गिनती तक आराम से बाहर छोड़ें।',
-            scriptEn: 'When a "what if" loop starts, label it calmly: "This is just my mind trying to predict the future—right here, right now, I am safe."',
-            scriptHi: 'जब "क्या होगा" वाले विचार आएं, तो शांत होकर कहें: "यह बस मेरे दिमाग़ की चिंता है—इस पल मैं पूरी तरह सुरक्षित हूँ।"',
+            breathHi: '4 count tak dheere se saans andar lo, 1 second ruko, aur 6 count tak aaram se bahar chhodo.',
+            scriptEn: 'Label the loop calmly: "This is just my mind trying to predict the future—right here, right now, I am safe."',
+            scriptHi: 'Jab "kya hoga" wale thoughts aayein toh calmly kaho: "Yeh sirf mere dimag ki anxiety hai — is pal main bilkul safe hoon."',
             stepsEn: [
-              'Physiological Sigh (3x Daily): Use two quick nose inhales + one long mouth exhale whenever chest tightness or racing thoughts rise.',
-              '10-Minute Worry Window: Write anxious thoughts down and postpone analyzing them until one fixed 10-minute afternoon slot—most lose their power by then.',
-              'Fact vs. Story Check: Ask one grounding question: "What is 100% true right now, and what small step is actually within my hands today?"'
+              'Physiological Sigh (3x Daily): Two quick nose inhales + one long mouth exhale whenever tension rises.',
+              '10-Minute Worry Window: Write anxious thoughts down and postpone analyzing them until one fixed 10-minute afternoon slot.',
+              'Fact vs. Story Check: Ask what is 100% true right now and what single small step is in your hands today.'
             ],
             stepsHi: [
-              'दिन में 3 बार लंबी साँस: जब भी बेचैनी बढ़े, दो छोटी साँसें अंदर लेकर एक लंबी, धीमी साँस बाहर छोड़ें।',
-              '10-मिनट चिंता विंडो: हर समय सोचने के बजाय चिंताओं को लिखकर दिन के एक तय 10 मिनट के लिए टाल दें।',
-              'तथ्य बनाम कल्पना: खुद से पूछें—"इस पल सचमुच क्या हो रहा है, और आज मेरे हाथ में कौन-सा एक छोटा क़दम है?"'
+              'Din Mein 3 Baar Deep Sigh: Jab bhi ghabrahat ya tension badhe, do chhoti saansein andar lo aur ek lambi saans bahar chhodo.',
+              '10-Minute Worry Window: Har waqt sochne ki jagah chintaon ko likh kar din ke ek fixed 10-minute slot par daal do.',
+              'Fact vs. Fear Check: Khud se poochho — "Abhi sach mein kya ho raha hai, aur aaj mere haath mein kaunsa ek chhota step hai?"'
             ],
             mantraEn: '"A loud anxious thought is a passing weather cloud, not a fact."',
-            mantraHi: '"तेज़ बेचैनी एक गुज़रता हुआ बादल है, स्थायी सच्चाई नहीं।"'
-          },
-          {
-            id: 'sadness_grief',
-            test: /\b(sad|crying|cry|grief|lost|loss|empty|numb|depressed|hopeless|hurt|heavy|down|udas|udaas|dukhi|dukh|rona|man bhari)\b|उदास|दुख|दुखी|रोना|मन भारी/i,
-            topicEn: 'Sadness & Emotional Weight',
-            topicHi: 'उदासी और भारी मन',
-            freeEn: (p, core) =>
-              `Carrying the heaviness of "${core}" takes quiet energy that nobody else sees, and it makes complete sense if you feel worn down right now. You don’t have to force positivity or hurry yourself into feeling cheerful today. Give yourself one small, tangible comfort in the next 10 minutes—a warm drink, stepping into fresh air, or texting one safe person—and let today’s expectations be extra gentle.`,
-            freeHi: () =>
-              'मन में इतनी उदासी और भारीपन लेकर चलना भीतर से बहुत थका देता है। आज खुद पर ज़बरदस्ती मुस्कुराने या तुरंत ठीक हो जाने का कोई दबाव न डालें। अगले 10 मिनट में खुद को एक छोटा सुकून दें—गुनगुना पानी या चाय, खुली हवा में दो मिनट, या किसी भरोसेमंद व्यक्ति से हल्की बात।',
-            breathEn: 'Soften your eyes and take one unhurried breath—you do not have to carry everything at once.',
-            breathHi: 'अपनी आँखों को कोमल करें और एक धीमी साँस लें—अभी आपसे कुछ भी कठिन करने की अपेक्षा नहीं है।',
-            scriptEn: 'Remind yourself gently: "Heavy days are not a failure; I am allowed to move slowly and care for myself."',
-            scriptHi: 'खुद से नरमी से कहें: "उदास दिन मेरी कमज़ोरी नहीं हैं; मुझे धीरे चलने और खुद को संभालने का पूरा अधिकार है।"',
-            stepsEn: [
-              'Tiny Comfort Anchor: Commit to one gentle physical care step each morning (sunlight, warm water, or a 5-minute walk) even when motivation is low.',
-              'Break Isolation Lightly: Send one low-pressure message every few days to a trusted friend or family member—connection softens heaviness.',
-              'One Small Bright Spot: Each evening, note just one tiny neutral or pleasant detail from your day to gently retrain your brain to notice warmth again.'
-            ],
-            stepsHi: [
-              'छोटा दैनिक सहारा: कम ऊर्जा के दिनों में भी एक आसान आदत रखें—सुबह 5 मिनट धूप, गुनगुना पानी, या हल्की सैर।',
-              'अकेलापन हल्का करें: हर कुछ दिनों में किसी एक भरोसेमंद व्यक्ति से छोटा सा संवाद रखें।',
-              'शाम का एक कोमल पल: सोने से पहले दिन की कोई एक छोटी शांत या अच्छी बात याद करें ताकि मन में धीरे-धीरे गर्माहट लौटे।'
-            ],
-            mantraEn: '"Even beneath thick clouds, the warm blue sky is still there."',
-            mantraHi: '"घने बादलों के ऊपर नीला और शांत आसमान अब भी मौजूद है।"'
-          },
-          {
-            id: 'anger_frustration',
-            test: /\b(angry|anger|mad|furious|frustrated|frustrating|annoyed|unfair|fed up|pissed|irritated|betrayed|gussa|chidh)\b|गुस्सा|चिढ़|नाराज़|धोखा/i,
-            topicEn: 'Anger & Boundaries',
-            topicHi: 'गुस्सा और अपनी सीमाएँ',
-            freeEn: (p, core) =>
-              `Feeling fired up over "${core}" is completely understandable—anger rises when a boundary, fairness, or respect that matters deeply to you was crossed. Rather than swallowing it or exploding while your pulse is high, let the physical heat cool for 10 minutes first (cool water, a brisk walk, or unclenching your hands) so you can respond from calm clarity instead of exhaustion.`,
-            freeHi: () =>
-              'जब हमारी किसी ज़रूरी सीमा या सम्मान को ठेस पहुँचती है, तो गुस्सा और झुंझलाहट आना बिल्कुल स्वाभाविक है। इसे दबाने या तेज़ गुस्से में तुरंत प्रतिक्रिया देने के बजाय पहले 10 मिनट शरीर की गर्मी शांत होने दें (ठंडा पानी, हल्की सैर), ताकि आप शांत ताक़त से सही क़दम उठा सकें।',
-            breathEn: 'Exhale steadily through your mouth as if blowing out a candle, releasing the tension in your jaw and hands.',
-            breathHi: 'मुँह से धीरे-धीरे लंबी साँस बाहर छोड़ें और अपनी मुट्ठियों व जबड़े की जकड़न ढीली करें।',
-            scriptEn: 'Channel anger into calm firmness: "This isn’t okay with me, and here is what I need going forward."',
-            scriptHi: 'गुस्से को शांत दृढ़ता में बदलें: "यह मेरे लिए ठीक नहीं है, और आगे मैं इस विषय में स्पष्ट सम्मान चाहता हूँ।"',
-            stepsEn: [
-              'Cool the Body First: Whenever frustration spikes, take a 2-minute physical reset (cool water or movement) before replying to anyone.',
-              'Translate Anger Into a Boundary: Write one line completing: "I felt angry because ___ matters to me, and the boundary I need is ___."',
-              'Choose Calm Directness: Express your boundary clearly once your pulse is steady—calm firmness earns far more respect than heat.'
-            ],
-            stepsHi: [
-              'पहले शरीर को शांत करें: गुस्सा आने पर किसी को जवाब देने से पहले 2 मिनट ठंडे पानी या टहलने से खुद को शांत करें।',
-              'असली सीमा पहचानें: लिखें कि किस बात ने ठेस पहुँचाई और आगे आप कौन-सी स्पष्ट सीमा रखना चाहते हैं।',
-              'शांत दृढ़ता से बात रखें: धड़कन सामान्य होने पर अपनी बात साफ़ और स्थिर शब्दों में कहें।'
-            ],
-            mantraEn: '"I can stand firmly for myself while keeping my inner peace intact."',
-            mantraHi: '"मैं अपनी भीतर की शांति खोए बिना भी अपनी सीमाओं पर मज़बूती से खड़ा रह सकता हूँ।"'
-          },
-          {
-            id: 'selfdoubt_decision',
-            test: /\b(not good enough|failure|failed|mistake|mess up|messed up|guilty|shame|doubt|imposter|stupid|worthless|compare|behind|future|decision|choose|choice|stuck|lost|confused|uncertain|what should i do|haar|galti|uljhan|kya karu|samajh nahi)\b|गलती|हार|नाकाम|तुलना|उलझन|फ़ैसला|फैसला|भविष्य|समझ नहीं/i,
-            topicEn: 'Clarity & Self-Trust',
-            topicHi: 'स्पष्टता और आत्मविश्वास',
-            freeEn: (p, core) =>
-              `Wrestling with "${core}" can make you feel stuck between doubting yourself and wanting certainty right now. Remember that you don’t need to see the whole staircase—only one small, reversible step in front of you. For today, speak to yourself with the same patience you’d offer a close friend, and pick one tiny low-risk experiment you can test this week instead of demanding a perfect final answer tonight.`,
-            freeHi: () =>
-              'जब मन में आत्म-संदेह या आगे के फ़ैसले की उलझन हो, तो लगता है कि हमें अभी पूरा सही रास्ता पता होना चाहिए। याद रखें, आपको पूरी सीढ़ी देखने की ज़रूरत नहीं है—बस अगला एक छोटा, सुरक्षित क़दम काफ़ी है। आज खुद से किसी अच्छे दोस्त जैसी नरमी से बात करें और इस हफ़्ते के लिए एक छोटा व्यावहारिक प्रयोग चुनें।',
-            breathEn: 'Breathe in steady patience, and breathe out the pressure to have every answer figured out tonight.',
-            breathHi: 'धैर्य के साथ साँस अंदर लें और आज ही हर जवाब जानने का दबाव बाहर छोड़ दें।',
-            scriptEn: 'Ask yourself kindly: "If my closest friend were in my exact shoes right now, what encouraging next step would I suggest?"',
-            scriptHi: 'खुद से प्यार से पूछें: "अगर मेरा सबसे अच्छा दोस्त इस स्थिति में होता, तो मैं उसे कौन-सा शांत अगला क़दम सुझाता?"',
-            stepsEn: [
-              'Shrink the Decision to a Test: Replace "What should I do forever?" with "What small 7-day experiment can I try to gather real clarity?"',
-              'Quiet Comparison Inputs: Mute or pause accounts and conversations that trigger self-doubt so you can hear your own voice clearly.',
-              'Evidence of Resilience: Write down 3 past challenges you once worried you couldn’t handle—and remember how you found your way through.'
-            ],
-            stepsHi: [
-              'बड़े फ़ैसले को छोटा प्रयोग बनाएं: हमेशा का फ़ैसला सोचने के बजाय इस हफ़्ते का एक छोटा और सुरक्षित क़दम आज़माएं।',
-              'तुलना से दूरी बनाएं: जिन चीज़ों या बातों से आत्म-संदेह बढ़ता है, उनसे थोड़ा विराम लें।',
-              'अपनी हिम्मत याद करें: अतीत की 3 ऐसी चुनौतियाँ लिखें जिन्हें आपने पार किया—वही क्षमता आज भी आपके भीतर है।'
-            ],
-            mantraEn: '"I only need enough light for the very next honest step."',
-            mantraHi: '"मुझे पूरी यात्रा नहीं, बस अगले एक सच्चे क़दम जितनी रोशनी चाहिए।"'
+            mantraHi: '"Tez tension ek guzarta hua badal hai, hamesha ki sachchai nahi."'
           }
         ];
 
         const matched = scenarios.find((sc) => sc.test.test(lower)) || null;
-        return { text, lower, isHi, isQuestion, person, ctxFlags, matched, core: extractCorePhrase(text, isHi) };
+        return { text, lower, isHi, isQuestion, person, ctxFlags, matched, core: extractCorePhrase(text) };
       }
 
       function generateCalmResponse(rawText) {
         const info = analyzeUserInput(rawText);
         const { isHi, isQuestion, person, ctxFlags, matched, core } = info;
 
-        // Compassionate crisis support check (EN + HI)
-        if (/\b(kill myself|end my life|suicide|want to die|hurt myself|self[- ]?harm|marna chahta|marna chahti|jeena nahi)\b|मरना चाहता|मरना चाहती|आत्महत्या|खुद को नुकसान/i.test(info.lower)) {
+        if (/\b(kill myself|end my life|suicide|want to die|hurt myself|self[- ]?harm|marna chahta|marna chahti|jeena nahi)\b/i.test(info.lower)) {
           return {
             isHi,
+            isHinglish: isHi,
             core,
             person,
             ctxFlags,
-            topic: isHi ? 'सहायता और सुरक्षा' : 'Support & Care',
+            topic: isHi ? 'Help & Care' : 'Support & Care',
             message: isHi
-              ? 'आपने अपनी बात कही, यह बहुत साहस की बात है। इस भारी दर्द को आपको अकेले नहीं सहना है। कृपया अभी किसी भरोसेमंद व्यक्ति या मुफ़्त और गोपनीय हेल्पलाइन से बात करें — भारत में Tele-MANAS (14416) या किरण (1800-599-0019), और US/Canada में 988। आपका जीवन बहुत अनमोल है।'
-              : "I’m really glad you spoke up, and you don’t have to carry this pain alone right now. Please reach out to someone who can sit with you—a trusted person or a free, confidential crisis counselor (Tele-MANAS 14416 in India, 988 in US/Canada, 111 in the UK). You matter deeply, and you deserve real care right now.",
+              ? 'Aapne apni baat boli, yeh bahut himmat ki baat hai. Itna bada dard aapko akele nahi uthana hai. Please abhi kisi bharosemand insaan ya free confidential helpline par baat karein — India mein Tele-MANAS (14416) ya Kiran (1800-599-0019), aur US/Canada mein 988. Aapki zindagi bahut keemti hai.'
+              : "I’m really glad you spoke up, and you don’t have to carry this pain alone right now. Please reach out to someone who can sit with you—a trusted person or a free, confidential crisis counselor (Tele-MANAS 14416 in India, 988 in US/Canada, 111 in the UK). You matter deeply.",
             breath: isHi
-              ? 'अपने सीने पर धीरे से हाथ रखें। मदद उपलब्ध है, और आप अकेले नहीं हैं।'
+              ? 'Apne dil par halka haath rakho. Help available hai, aur aap akele nahi ho.'
               : 'Place a gentle hand over your chest. Help is real, and you are not alone.',
             curated: {
               insight: isHi
-                ? 'जब दर्द बहुत गहरा हो जाता है, तो मन को लगता है कि कोई रास्ता नहीं है—लेकिन यह पल स्थायी नहीं है। अभी किसी जीवित आवाज़ से जुड़ना सबसे बड़ा सहारा है।'
-                : 'When emotional pain peaks, the mind narrows and feels trapped—yet this moment is not permanent. Connecting with a real, caring voice right now is the strongest anchor.',
-              script: isHi ? 'बस इतना कहें: "मुझे अभी अकेलापन और भारीपन लग रहा है, क्या हम थोड़ी देर बात कर सकते हैं?"' : 'You can simply say: "I am having a really hard night and need someone with me right now."',
+                ? 'Jab dard bahut gehra hota hai toh lagta hai koi rasta nahi hai — par yeh pal permanent nahi hai. Abhi kisi real caring awaaz se judna sabse bada sahara hai.'
+                : 'When emotional pain peaks, the mind feels trapped—yet this moment is not permanent. Connecting with a caring voice right now is the strongest anchor.',
+              script: isHi ? 'Bas itna kaho: "Mujhe abhi bahut heavy feel ho raha hai, kya hum thodi der baat kar sakte hain?"' : 'You can simply say: "I am having a really hard time and need someone with me right now."',
               steps: isHi
-                ? [
-                    'अभी 14416 (Tele-MANAS) या किसी अपने को कॉल या मैसेज करें।',
-                    'एक गिलास ठंडा पानी पिएं और किसी सुरक्षित, रोशन कमरे में बैठ जाएं।',
-                    'आज रात बड़े फैसले टाल दें—सिर्फ़ अगले 10 मिनट सुरक्षित रहने पर ध्यान दें।'
-                  ]
-                : [
-                    'Call or text 14416 (India), 988 (US/Canada), or someone you trust right now.',
-                    'Drink a glass of cool water and move to a bright, comfortable space.',
-                    'Postpone every big decision tonight—focus only on staying safe for the next 10 minutes.'
-                  ],
-              mantra: isHi ? '"मुझे आज सब कुछ ठीक नहीं करना है—बस अभी सुरक्षित रहना और मदद लेना काफ़ी है।"' : '"I do not have to solve everything tonight—staying safe and reaching out is enough."'
+                ? ['Abhi 14416 (Tele-MANAS) ya kisi apne ko call/message karo.', 'Ek glass thanda paani piyo aur kisi bright, safe jagah baith jao.', 'Aaj raat koi bhi bada faisla mat lo — sirf agle 10 minute safe rehne par dhyan do.']
+                : ['Call or text 14416 (India), 988 (US/Canada), or someone you trust right now.', 'Drink a glass of cool water and move to a bright, safe room.', 'Postpone every big decision tonight—focus only on staying safe for the next 10 minutes.'],
+              mantra: isHi ? '"Mujhe aaj sab theek nahi karna — bas safe rehna aur help lena kaafi hai."' : '"I do not have to solve everything tonight—staying safe and reaching out is enough."'
             }
           };
         }
 
-        // Dynamic contextual extra sentence based on night/ongoing/replaying flags
         let contextNuanceEn = '';
         let contextNuanceHi = '';
         if (ctxFlags.replaying) {
-          contextNuanceEn = ' Notice how your mind is replaying it like a loop—putting the thought on paper breaks that replay far faster than arguing with it in your head.';
-          contextNuanceHi = ' जब दिमाग़ एक ही बात को बार-बार दोहराता है, तो उसे कागज़ पर लिख देने से उस चक्र की पकड़ तुरंत ढीली पड़ती है।';
+          contextNuanceEn = ' Putting the thought on paper breaks mental replay far faster than arguing with it in your head.';
+          contextNuanceHi = ' Jab dimag ek hi baat baar-baar replay kare, toh use paper par likh dene se uski pakad turant dheeli padti hai.';
         } else if (ctxFlags.night) {
-          contextNuanceEn = ' Remember that late at night everything feels twice as heavy as it will in morning light—you are allowed to postpone solving this until tomorrow.';
-          contextNuanceHi = ' याद रखें कि रात के सन्नाटे में हर परेशानी सुबह के मुक़ाबले दोगुनी भारी लगती है—आप इसे कल सुबह तक आराम से टाल सकते हैं।';
+          contextNuanceEn = ' Remember that late at night everything feels twice as heavy as it will in morning light.';
+          contextNuanceHi = ' Yaad rakho ki raat ke sannate mein har tension subah se dugni bhari lagti hai — aap ise kal subah tak aaram se taal sakte ho.';
         } else if (ctxFlags.ongoing) {
-          contextNuanceEn = ' Carrying this for so long naturally wears down your patience, so even small, steady relief counts as real progress.';
-          contextNuanceHi = ' लंबे समय से इसे झेलने के कारण थकान होना स्वाभाविक है—इसलिए हर छोटा शांत बदलाव भी बड़ी जीत है।';
+          contextNuanceEn = ' Carrying this for so long wears down your patience, so even small relief counts as real progress.';
+          contextNuanceHi = ' Lambe samay se ise jhelne se thakan hona bilkul natural hai — isliye har chhota shaant step badi jeet hai.';
         }
 
         if (matched) {
           const baseMsg = isHi ? matched.freeHi(person, core) : matched.freeEn(person, core);
           return {
             isHi,
+            isHinglish: isHi,
             core,
             person,
             ctxFlags,
@@ -2373,8 +2179,8 @@
             breath: isHi ? matched.breathHi : matched.breathEn,
             curated: {
               insight: isHi
-                ? `आपने जो साझा किया ("${core}") वह साफ़ दिखाता है कि आप अभी ${matched.topicHi} से जुड़े वास्तविक दबाव से गुज़र रहे हैं।${contextNuanceHi} जब तनाव किसी ख़ास परिस्थिति या व्यक्ति से जुड़ा होता है, तो सामान्य सलाह काम नहीं आती—ज़रूरत होती है एक शांत, चरणबद्ध तरीके की जो आपके मन और दिनचर्या दोनों को धीरे-धीरे संतुलित करे।`
-                : `What you shared about "${core}" points directly to the weight of ${matched.topicEn.toLowerCase()}${person ? ' involving ' + person.en : ''}.${contextNuanceEn} Because this isn’t abstract stress—it’s tied to a real situation in your life—generic advice isn’t enough; real relief comes from pairing emotional steadiness with one clear, repeatable shift each week.`,
+                ? `Aapne jo share kiya ("${core}") usse saaf pata chalta hai ki aap abhi ${matched.topicHi} se jude real pressure se guzar rahe ho.${contextNuanceHi} Aise waqt mein generic tips kaam nahi karti — asli sukoon tab milta hai jab har week ek chhota, practical aur shaant shift kiya jaye.`
+                : `What you shared about "${core}" points directly to the weight of ${matched.topicEn.toLowerCase()}${person ? ' involving ' + person.en : ''}.${contextNuanceEn} Real relief comes from pairing emotional steadiness with one clear, repeatable shift each week.`,
               script: isHi ? matched.scriptHi : matched.scriptEn,
               steps: isHi ? matched.stepsHi : matched.stepsEn,
               mantra: isHi ? matched.mantraHi : matched.mantraEn
@@ -2382,47 +2188,46 @@
           };
         }
 
-        // Hyper-personalized fallback that directly mirrors the user's exact words & question/situation
         return {
           isHi,
+          isHinglish: isHi,
           core,
           person,
           ctxFlags,
-          topic: isHi ? 'आपकी स्थिति पर शांत मार्गदर्शन' : 'Tailored Calm Guidance',
+          topic: isHi ? 'Shaant Guidance' : 'Tailored Calm Guidance',
           message: isHi
-            ? `आपने "${core}" के बारे में जो कहा, उसे पढ़कर साफ़ लगता है कि यह बात अभी आपके मन पर सचमुच भारी है।${contextNuanceHi} ${isQuestion ? 'इस सवाल का पूरा जवाब तुरंत न मिलना बिल्कुल ठीक है—अभी सबसे अच्छा पहला क़दम यह है कि इस विषय से जुड़ा केवल एक छोटा हिस्सा चुनें जो आज आपके हाथ में है, और बाक़ी अनिश्चितता को थोड़ी देर के लिए छोड़ दें।' : 'अभी खुद पर सब कुछ तुरंत सुलझाने का दबाव न डालें—एक शांत कागज़ पर लिखें कि इसमें से कौन-सी एक बात आपके नियंत्रण में है और कौन-सी नहीं, ताकि आपका मन तुरंत हल्का महसूस कर सके।'}`
-            : `Hearing what you’re carrying around "${core}"${person ? ' with ' + person.en : ''}, it makes complete sense that this is weighing heavily on your mind right now.${contextNuanceEn} ${isQuestion ? 'Rather than forcing a complete answer all at once, your calmest next move is to separate the one small piece you can actually influence today from the parts you cannot control tonight.' : 'Give yourself one concrete relief step right now: separate the single small part of this situation that is within your hands today from everything else, and let the rest wait outside the door for the next hour.'}`,
+            ? `Aapne "${core}" ke baare mein jo share kiya, usse lagta hai yeh baat abhi aapke mann par sach mein bhari hai.${contextNuanceHi} ${isQuestion ? 'Is sawaal ka poora jawab turant na milna bilkul theek hai — abhi sirf woh ek chhota hissa chuno jo aaj aapke control mein hai, aur baaki uncertainty ko thodi der ke liye chhod do.' : 'Abhi khud par sab kuch turant solve karne ka pressure mat daalo — ek paper par likho ki ismein se kya aapke control mein hai aur kya nahi, taaki aapka mann turant halka feel kar sake.'}`
+            : `Hearing what you’re carrying around "${core}"${person ? ' with ' + person.en : ''}, it makes complete sense that this is weighing heavily on your mind right now.${contextNuanceEn} ${isQuestion ? 'Rather than forcing a complete answer all at once, your calmest next move is to separate the one small piece you can actually influence today from the parts you cannot control tonight.' : 'Give yourself one concrete relief step right now: separate the single small part of this situation within your hands today from everything else, and let the rest wait for an hour.'}`,
           breath: isHi
-            ? 'धीरे से 4 गिनती तक साँस अंदर लें... और 6 गिनती तक छोड़ते हुए मन का बोझ हल्का होने दें।'
-            : 'Inhale slowly for 4 counts... and exhale for 6, letting a little of the tightness around this soften.',
+            ? '4 count tak dheere se saans andar lo... aur 6 count tak bahar chhodte hue mann ka bojh halka hone do.'
+            : 'Inhale slowly for 4 counts... and exhale for 6, letting a little of the tightness soften.',
           curated: {
             insight: isHi
-              ? `"${core}" जैसी स्थिति मन को इसलिए थका देती है क्योंकि दिमाग़ एक साथ समाधान, भावनाएँ और भविष्य की चिंता—तीनों को संभालने की कोशिश करता है। अगले 30 दिनों में हम इसे चार सरल, शांत चरणों में बाँटकर हल करेंगे।`
+              ? `"${core}" jaisi situation isliye thaka deti hai kyunki dimag ek saath emotions, solution aur future ki chinta — teeno handle karne ki koshish karta hai. Agle 30 dino mein hum ise 4 simple, shaant weeks mein baant kar solve karenge.`
               : `Dealing with "${core}" feels draining because your mind is trying to process the emotion, protect your peace, and solve the outcome all at the same time. Over the next 30 days, separating those layers one calm week at a time will restore both clarity and steadiness.`,
             script: isHi
-              ? 'जब मन इस बात पर उलझे, तो खुद से कहें: "मैं एक बार में केवल एक शांत और स्पष्ट क़दम उठाऊँगा।"'
+              ? 'Jab mann is baat par uljhe, khud se kaho: "Mujhe aaj poori kahani solve nahi karni — bas apna agla ek shaant step lena hai."'
               : 'When this weighs on you, tell yourself: "I don’t have to solve the whole story today—only my very next calm step."',
             steps: isHi
               ? [
-                  `नियंत्रण की सूची बनाएं: "${core}" से जुड़ी बातों को दो हिस्सों में लिखें—जो आपके हाथ में है, और जिसे अभी छोड़ना है।`,
-                  'एक छोटा व्यावहारिक क़दम: अगले 7 दिनों में इस स्थिति को 20% आसान बनाने वाला केवल एक शांत बदलाव चुनें।',
-                  'सप्ताह के अंत में शांत समीक्षा: देखें कि किस क़दम ने आपको सबसे ज़्यादा सुकून दिया और उसी को आगे बढ़ाएं।'
+                  `Control vs. Noise Split: "${core}" se judi baaton ko do hisson mein likho — jo aapke haath mein hai, aur jise abhi chhodna hai.`,
+                  'Ek 20%-Easier Step: Agle 7 dino mein is situation ko thoda aasaan banane wala sirf ek practical change choose karo.',
+                  'Weekly Calm Review: Har week ke end mein dekho kis step se sabse zyada sukoon mila aur usi ko continue karo.'
                 ]
               : [
-                  `Control vs. Noise Split: Write two quick columns for "${core}"—what is genuinely in your control this week, and what you can consciously stop carrying tonight.`,
-                  'One 20%-Lighter Move: Choose a single practical adjustment or honest conversation that would make this situation even 20% easier over the next 7 days.',
-                  'Weekly Calm Check-In: At the end of each week, note what eased the tension most so you keep building on what truly works for you.'
+                  `Control vs. Noise Split: Write two quick columns for "${core}"—what is genuinely in your control this week, and what you can stop carrying tonight.`,
+                  'One 20%-Lighter Move: Choose a single practical adjustment that makes this situation even 20% easier over the next 7 days.',
+                  'Weekly Calm Check-In: Note what eased the tension most each week so you keep building on what truly works.'
                 ],
             mantra: isHi
-              ? '"मैं इस परिस्थिति से शांत, स्पष्ट और एक-एक क़दम आगे बढ़कर बाहर निकलूँगा।"'
+              ? '"Main is situation se shaanti, clarity aur ek-ek step aage badh kar bahar nikalunga."'
               : '"I can meet this situation with steady clarity, one gentle step at a time."'
           }
         };
       }
 
-      // Build a rich, long-form curated answer & full 30-day (4-week) structured solution tailored to the user's exact input
       function buildDetailed30DayPlan(res) {
-        const isHi = res.isHi;
+        const isHi = Boolean(res.isHinglish || res.isHi);
         const topic = res.topic;
         const core = res.core || topic;
         const baseInsight = res.curated.insight;
@@ -2436,48 +2241,46 @@
             deepAnswer:
               baseInsight +
               '\n\n' +
-              (script ? 'आपके लिए एक शांत संवाद/विचार सूत्र: ' + script + '\n\n' : '') +
-              'अक्सर जब हम "' +
+              (script ? script + '\n\n' : '') +
+              'Jab aap "' +
               core +
-              '" जैसी परेशानी से गुज़रते हैं, तो एक दिन की राहत काफ़ी नहीं होती—स्थायी शांति तब आती है जब अगले 30 दिनों तक हर हफ़्ते एक छोटा, टिकाऊ और व्यावहारिक बदलाव किया जाए। नीचे दिया गया चार-सप्ताह का मार्ग ख़ास आपकी इसी स्थिति के लिए बनाया गया है ताकि आप बिना किसी अतिरिक्त दबाव के धीरे-धीरे पूरा नियंत्रण और सुकून वापस पा सकें।',
+              '" jaisi real situation se guzar rahe hote ho, toh ek chhoti tip se sirf kuch der ki rahat milti hai — asli aur lasting shaanti tab aati hai jab agle 30 dino tak har week ek chhota, practical aur sustainable shift kiya jaye. Neeche diya gaya 4-week roadmap khaas aapki isi situation ke liye banaya gaya hai taaki aap bina extra pressure ke apna sukoon aur control wapas pa sakein.',
             nowReset:
-              'अगले 5 मिनट के लिए फ़ोन एक तरफ़ रखें, 1 गिलास पानी पिएं, और 5 धीमी साँसें लें (4 सेकंड अंदर, 6 सेकंड बाहर)। फिर आज केवल इस पहले क़दम से शुरुआत करें: ' + s1,
+              'Agle 5 minute ke liye phone side mein rakho, ek glass paani piyo, aur 5 dheemi saansein lo (4 second andar, 6 second bahar). Phir aaj sirf is pehle step se shuruat karo: ' + s1,
             weeks: [
               {
-                badge: 'सप्ताह 1 • दिन 1–7',
-                title: 'तात्कालिक तनाव को शांत और स्थिर करना',
+                badge: 'Week 1 • Days 1–7',
+                title: 'Immediate Tension Ko Shaant & Stable Karna',
                 detail:
-                  'पहले हफ़्ते का लक्ष्य "' +
+                  'Week 1 ka sirf ek goal hai: "' +
                   core +
-                  '" से उठने वाले तेज़ मानसिक दबाव को कम करना है। रोज़ 5 मिनट शांत बैठकर यह अभ्यास करें: ' +
+                  '" se aane wale tez pressure ko neeche laana. Roz 5 minute shaanti se yeh practice karo: ' +
                   s1
               },
               {
-                badge: 'सप्ताह 2 • दिन 8–14',
-                title: 'जड़ को सुलझाना और स्पष्ट निर्णय बनाना',
+                badge: 'Week 2 • Days 8–14',
+                title: 'Triggers Samajhna & Clear Action Lena',
                 detail:
-                  'दूसरे हफ़्ते में जब मन थोड़ा स्थिर हो जाए, तब हर दूसरे दिन 5 मिनट लिखें कि किस बात से तनाव बढ़ता है, और इस व्यावहारिक क़दम को लागू करें: ' +
+                  'Ab jab mann thoda shaant ho, har doosre din 5 minute note karo ki stress kab badhta hai, aur yeh main step apply karo: ' +
                   s2
               },
               {
-                badge: 'सप्ताह 3 • दिन 15–21',
-                title: 'टिकाऊ सीमाएँ और नई ऊर्जा बनाना',
+                badge: 'Week 3 • Days 15–21',
+                title: 'Strong Boundaries & Fresh Energy Rebuild Karna',
                 detail:
-                  'तीसरे हफ़्ते में इस बदलाव को अपनी नियमित जीवनशैली का हिस्सा बनाएं ताकि पुरानी थकान वापस न आए: ' +
+                  'Week 3 mein apni progress ko apni daily routine ka hissa banao taaki purani thakan wapas na aaye: ' +
                   s3 +
-                  ' हर दिन कम से कम 15 मिनट बिना किसी अपराधबोध के अपने सुकून के लिए सुरक्षित रखें।'
+                  ' Roz kam se kam 15 guilt-free minutes apne sukoon (walk, music ya silence) ke liye bachao.'
               },
               {
-                badge: 'सप्ताह 4 • दिन 22–30',
-                title: 'शांति को स्थायी बनाना और आगे का सुरक्षा-कवच',
+                badge: 'Week 4 • Days 22–30',
+                title: 'Shaanti Ko Permanent Habit Banana',
                 detail:
-                  'चौथे हफ़्ते में अपनी 30 दिनों की प्रगति देखें—उन 2 अभ्यासों को चुनें जिन्होंने "' +
-                  topic +
-                  '" में सबसे ज़्यादा राहत दी, और उन्हें अगले महीने के लिए अपनी स्थायी आदत बना लें।'
+                  'Aakhiri week mein pichle 21 dino par nazar daalo aur woh 2 habits circle karo jinse aapko sabse zyada sukoon mila. Unhi 2 lightweight habits ko agle mahine ke liye apna permanent calm anchor bana lo.'
               }
             ],
             ritual:
-              'सुबह (1 मिनट): उठने के बाद फ़ोन देखने से पहले 3 गहरी साँसें लें और आज का केवल एक शांत क़दम तय करें।\nरात (1 मिनट): सोने से पहले एक छोटी बात के लिए खुद की सराहना करें, और बाक़ी चिंताओं को कल सुबह के लिए छोड़ दें।',
+              'Morning (1 min): Uthne ke baad phone dekhne se pehle 3 gehri saansein lo aur aaj ka sirf ek shaant priority decide karo.\nEvening (1 min): Sone se pehle ek chhoti baat ke liye khud ki tareef karo, aur baaki chintaon ko kal subah ke liye chhod do.',
             mantra: res.curated.mantra
           };
         }
@@ -2690,12 +2493,12 @@
         if (!res || !res._fullPlan) return;
         const p = res._fullPlan;
         const lines = [
-          'STRESS BUSTER — ' + (res.isHi ? '30-दिन का क्यूरेटेड समाधान' : 'CURATED 30-DAY SOLUTION'),
+          'STRESS BUSTER — ' + (res.isHi ? 'CURATED 30-DAY SOLUTION' : 'CURATED 30-DAY SOLUTION'),
           'Topic: ' + res.topic,
           '',
           p.deepAnswer,
           '',
-          (res.isHi ? 'अभी (5-मिनट राहत): ' : 'Right Now (5-Minute Reset): ') + p.nowReset,
+          (res.isHi ? 'Abhi (5-Minute Reset): ' : 'Right Now (5-Minute Reset): ') + p.nowReset,
           '',
           ...p.weeks.map((w) => w.badge + ' — ' + w.title + '\n' + w.detail),
           '',
@@ -2948,9 +2751,7 @@
         const userText = ventInput.value.trim();
         if (!userText) {
           showVentNotice(
-            state.langMode === 'hi'
-              ? 'पहले कुछ शब्द लिखें या बोलें — एक छोटा वाक्य भी काफ़ी है।'
-              : 'Write or speak a few words first—even a single sentence is enough.'
+            'Write or speak a few words first—even a single sentence is enough.'
           );
           ventInput.focus();
           return;
