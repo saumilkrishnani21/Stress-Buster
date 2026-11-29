@@ -1,17 +1,30 @@
 export default async function handler(req, res) {
+  const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
+  const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+
+  // Safe GET status check so you can verify keys in Chrome without exposing secrets
+  if (req.method === 'GET') {
+    return res.status(200).json({
+      route: 'ok',
+      hasKeyId: Boolean(keyId),
+      keyPrefix: keyId ? keyId.slice(0, 9) : 'missing',
+      hasSecret: Boolean(keySecret),
+      vercelCountry: req.headers['x-vercel-ip-country'] || 'unknown'
+    });
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const keyId = process.env.RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
   if (!keyId || !keySecret) {
-    return res.status(503).json({ error: 'Razorpay keys not configured' });
+    return res.status(503).json({
+      error: `Missing Vercel env vars (Key ID: ${Boolean(keyId)}, Secret: ${Boolean(keySecret)})`
+    });
   }
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-    // Detect country automatically from Vercel's built-in geo header, falling back to browser timezone hint
     const vercelCountry = String(req.headers['x-vercel-ip-country'] || '').toUpperCase();
     const clientRegion = String(body.region || '').toUpperCase();
     const isIndia =
@@ -19,8 +32,6 @@ export default async function handler(req, res) {
       vercelCountry === 'IN' ||
       (!vercelCountry && clientRegion === 'IN');
 
-    // India: ₹499 INR (49900 paise — unlocks UPI, GPay, PhonePe, Paytm & Indian cards)
-    // Global: $4.99 USD (499 cents — international Visa/Mastercard/Amex)
     const currency = isIndia ? 'INR' : 'USD';
     const amount = isIndia ? 49900 : 499;
 
@@ -44,7 +55,9 @@ export default async function handler(req, res) {
 
     const order = await rzpRes.json();
     if (!rzpRes.ok) {
-      return res.status(400).json({ error: order?.error?.description || 'Could not create Razorpay order' });
+      return res.status(400).json({
+        error: order?.error?.description || order?.error?.code || 'Razorpay rejected the order'
+      });
     }
 
     return res.status(200).json({
@@ -54,6 +67,6 @@ export default async function handler(req, res) {
       keyId
     });
   } catch (err) {
-    return res.status(500).json({ error: 'Order creation failed' });
+    return res.status(500).json({ error: 'Server error creating Razorpay order' });
   }
 }

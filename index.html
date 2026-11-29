@@ -2683,17 +2683,43 @@
         else updateProUI();
       }
 
+      function ensureRazorpayScript() {
+        return new Promise((resolve) => {
+          if (typeof window.Razorpay === 'function') return resolve(true);
+          const existing = document.querySelector('script[src*="checkout.razorpay.com"]');
+          if (existing) {
+            existing.addEventListener('load', () => resolve(typeof window.Razorpay === 'function'), { once: true });
+            existing.addEventListener('error', () => resolve(false), { once: true });
+            setTimeout(() => resolve(typeof window.Razorpay === 'function'), 3500);
+            return;
+          }
+          const sc = document.createElement('script');
+          sc.src = 'https://checkout.razorpay.com/v1/checkout.js';
+          sc.async = true;
+          sc.onload = () => resolve(typeof window.Razorpay === 'function');
+          sc.onerror = () => resolve(false);
+          document.head.appendChild(sc);
+        });
+      }
+
       async function launchLiveRazorpay() {
-        if (typeof window.Razorpay !== 'function') return false;
+        const loaded = await ensureRazorpayScript();
+        if (!loaded) {
+          return { ok: false, reason: 'Razorpay checkout script could not load in this browser.' };
+        }
         try {
           const orderRes = await fetch('/api/create-order', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ region: IS_INDIA ? 'IN' : 'GLOBAL' })
           });
-          if (!orderRes.ok) return false;
-          const order = await orderRes.json();
-          if (!order.orderId || !order.keyId) return false;
+          const order = await orderRes.json().catch(() => ({}));
+          if (!orderRes.ok || !order.orderId || !order.keyId) {
+            return {
+              ok: false,
+              reason: order.error || `Order API returned status ${orderRes.status}`
+            };
+          }
 
           const rzp = new window.Razorpay({
             key: order.keyId,
@@ -2716,15 +2742,15 @@
             }
           });
           rzp.open();
-          return true;
-        } catch (_) {
-          return false;
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, reason: 'Could not connect to /api/create-order.' };
         }
       }
 
       async function openUpgradeModal() {
-        const startedLive = await launchLiveRazorpay();
-        if (startedLive) return;
+        const result = await launchLiveRazorpay();
+        if (result && result.ok) return;
 
         payError.classList.add('hidden');
         paySuccessBox.classList.add('hidden');
@@ -2733,6 +2759,9 @@
         payBtnLabel.textContent = 'Pay ' + PRICE_FULL + ' & Unlock';
         upiInrNote.textContent = 'Instant UPI verification • ₹499 INR';
         selectPaymentMethod(IS_INDIA ? 'upi' : (state.paymentMethod || 'card'));
+        if (result && result.reason) {
+          showPayError('Live Razorpay notice: ' + result.reason);
+        }
         upgradeModal.classList.remove('hidden');
         upgradeModal.classList.add('flex');
       }
