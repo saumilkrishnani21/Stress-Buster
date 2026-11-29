@@ -9,12 +9,21 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: 'Razorpay keys not configured' });
   }
 
-  // Defaults to $4.99 USD (499 cents).
-  // Tip: If international USD is not enabled yet on Razorpay, set RAZORPAY_CURRENCY=INR and RAZORPAY_AMOUNT=41900 in Vercel.
-  const currency = (process.env.RAZORPAY_CURRENCY || 'USD').toUpperCase();
-  const amount = parseInt(process.env.RAZORPAY_AMOUNT || (currency === 'INR' ? '41900' : '499'), 10);
-
   try {
+    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    // Detect country automatically from Vercel's built-in geo header, falling back to browser timezone hint
+    const vercelCountry = String(req.headers['x-vercel-ip-country'] || '').toUpperCase();
+    const clientRegion = String(body.region || '').toUpperCase();
+    const isIndia =
+      process.env.RAZORPAY_FORCE_INR === '1' ||
+      vercelCountry === 'IN' ||
+      (!vercelCountry && clientRegion === 'IN');
+
+    // India: ₹499 INR (49900 paise — unlocks UPI, GPay, PhonePe, Paytm & Indian cards)
+    // Global: $4.99 USD (499 cents — international Visa/Mastercard/Amex)
+    const currency = isIndia ? 'INR' : 'USD';
+    const amount = isIndia ? 49900 : 499;
+
     const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
     const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
       method: 'POST',
@@ -26,7 +35,10 @@ export default async function handler(req, res) {
         amount,
         currency,
         receipt: `sb_${Date.now()}`,
-        notes: { product: 'Stress Buster Curated 30-Day Solution (1 Question)' }
+        notes: {
+          product: 'Stress Buster Curated 30-Day Solution (1 Question)',
+          region: isIndia ? 'IN' : 'GLOBAL'
+        }
       })
     });
 

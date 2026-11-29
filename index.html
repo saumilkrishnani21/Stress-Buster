@@ -748,6 +748,11 @@
           <span>Return to the clouds</span>
         </button>
       </div>
+      <div class="text-center pt-1">
+        <button id="btn-open-policies" type="button" class="text-[11px] text-slate-500/85 hover:text-slate-700 underline underline-offset-2 transition">
+          Terms &bull; Privacy &bull; Refund &amp; Delivery Policy
+        </button>
+      </div>
     </div>
   </div>
 
@@ -914,6 +919,33 @@
       </div>
 
       <div id="plans-list" class="hidden flex-col gap-3"></div>
+    </div>
+  </div>
+
+  <!-- ==================== TERMS, PRIVACY & REFUND POLICY MODAL ==================== -->
+  <div id="policies-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center sm:p-5 bg-slate-900/40 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="policies-modal-title">
+    <div class="w-full max-w-lg max-h-[84vh] overflow-y-auto calm-scroll rounded-t-3xl sm:rounded-3xl bg-white/95 backdrop-blur-2xl border border-white shadow-2xl p-6 flex flex-col gap-3.5 text-xs sm:text-sm text-slate-600 leading-relaxed">
+      <div class="flex items-start justify-between gap-3">
+        <h3 id="policies-modal-title" class="text-base sm:text-lg font-semibold text-slate-800">Policies &amp; Wellness Notice</h3>
+        <button id="btn-close-policies" type="button" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500 transition" aria-label="Close policies">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div>
+        <strong class="text-slate-800">Wellness Disclaimer &amp; Terms:</strong> Stress Buster is a relaxation, breathing, and personal reflection app. It is not medical advice, psychiatric diagnosis, or clinical therapy. If you are experiencing a crisis, please contact a licensed professional or local helpline (Tele-MANAS 14416 in India, 988 in US/Canada).
+      </div>
+      <div>
+        <strong class="text-slate-800">Privacy Policy:</strong> Your thoughts are processed solely to generate your calming response. Saved 30-day plans are stored locally on your device. We never sell personal data. Payments are processed securely by Razorpay; we never store card or UPI details.
+      </div>
+      <div>
+        <strong class="text-slate-800">Digital Delivery:</strong> Curated Best Answers and 30-Day Calm Plans are delivered instantaneously on-screen inside Stress Buster right after checkout completes and saved automatically to My Plans.
+      </div>
+      <div>
+        <strong class="text-slate-800">Refund Policy:</strong> Because curated 30-day plans are personalized and delivered immediately upon purchase, sales are generally final. If you experience a billing error or technical delivery issue, reach out within 7 days for a prompt resolution or refund.
+      </div>
     </div>
   </div>
 
@@ -1727,7 +1759,32 @@
           state.calmSeconds += delta;
           state.calmSessionStart = 0;
           try { localStorage.setItem('stress_buster_calm_secs', String(state.calmSeconds)); } catch (_) {}
-          updateHomeStatsUI();
+          const policiesModal = document.getElementById('policies-modal');
+      const btnOpenPolicies = document.getElementById('btn-open-policies');
+      const btnClosePolicies = document.getElementById('btn-close-policies');
+      if (btnOpenPolicies && policiesModal) {
+        btnOpenPolicies.addEventListener('click', () => {
+          policiesModal.classList.remove('hidden');
+          policiesModal.classList.add('flex');
+        });
+      }
+      if (btnClosePolicies && policiesModal) {
+        btnClosePolicies.addEventListener('click', () => {
+          policiesModal.classList.add('hidden');
+          policiesModal.classList.remove('flex');
+        });
+      }
+      if (policiesModal) {
+        policiesModal.addEventListener('click', (e) => {
+          if (e.target === policiesModal) {
+            policiesModal.classList.add('hidden');
+            policiesModal.classList.remove('flex');
+          }
+        });
+      }
+
+      if (btnHeaderUpgrade) btnHeaderUpgrade.textContent = '✦ Curated • ' + PRICE_SHORT;
+      updateHomeStatsUI();
         }
         state.screen = 'home';
         if (state.promptTimerId) {
@@ -1870,6 +1927,19 @@
       }
 
       // ==================== SMARTER BILINGUAL (EN + HINDI) CALM AI & CURATED PLUS ENGINE ====================
+      function isIndiaVisitor() {
+        try {
+          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+          if (tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta') return true;
+        } catch (_) {}
+        const lang = (navigator.language || '').toLowerCase();
+        return lang.endsWith('-in') || lang === 'hi';
+      }
+
+      const IS_INDIA = isIndiaVisitor();
+      const PRICE_SHORT = IS_INDIA ? '₹499' : '$4.99';
+      const PRICE_FULL = IS_INDIA ? '₹499 INR' : '$4.99 USD';
+
       function detectHindi(text) {
         if (/[\u0900-\u097F]/.test(text)) return true;
         const hinglish = /\b(mujhe|mera|meri|mere|main|mai|mein|hum|aap|tum|bahut|bohot|bhot|zyada|jyada|thoda|tension|pareshan|pareshani|udaas|udas|dukh|dukhi|neend|nahi|nhi|naa|kya|karu|karoon|karna|samajh|zindagi|thak|thakan|gaya|gayi|gaye|dil|mann|man|darr|dar|akelapan|akela|akeli|gussa|rona|ghar|gharwale|naukri|kaam|paisa|paise|rishta|pyaar|pyar|dimag|shanti|madad|batao|kaise|kyun|kyu|hoon|hu|hai|hain|raha|rahi|rahe|lag|laga|lagta|lagti|yaar|bhai|behen|mummy|papa|maa|baba|shaadi|padhai|pariksha|chinta|bechaini|ghabrahat|uljhan|galti|haar|bekar|sab|kuch|abhi|aaj|kal|raat|din|baat|log|koi|bhi|sirf|bas|kyunki|lekin|aur|ho|hota|hoti|nahin)\b/i;
@@ -2560,7 +2630,7 @@
           upgradeCtaDesc.textContent = isHinglish
             ? 'Apni exact situation ke liye detailed curated answer aur poora 30-day (4-week) calm solution plan unlock karein.'
             : 'Unlock the full long-form curated answer and detailed 30-day (4-week) step-by-step solution plan for this question.';
-          upgradeSingleBtnText.textContent = 'Unlock Curated Answer — $4.99 USD';
+          upgradeSingleBtnText.textContent = 'Unlock Curated Answer — ' + PRICE_FULL;
           upgradeCtaCard.classList.remove('hidden');
           upgradeCtaCard.classList.add('flex');
         }
@@ -2589,10 +2659,38 @@
         });
       }
 
+      async function unlockCurrentQuestionAfterPayment() {
+        const key = (state.lastUserText || '').trim().toLowerCase();
+        if (key) {
+          state.unlockedQuestions[key] = true;
+          try {
+            const liveCurated = await fetch('/api/calm-reply', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ text: state.lastUserText, mode: 'curated' })
+            });
+            if (liveCurated.ok) {
+              const cData = await liveCurated.json();
+              if (state.lastResponse && cData.plan) {
+                state.lastResponse._livePlan = cData.plan;
+              }
+            }
+          } catch (_) {}
+        } else {
+          state.pendingSingleCredit = true;
+        }
+        if (state.lastResponse) renderCalmResult(state.lastResponse);
+        else updateProUI();
+      }
+
       async function launchLiveRazorpay() {
         if (typeof window.Razorpay !== 'function') return false;
         try {
-          const orderRes = await fetch('/api/create-order', { method: 'POST' });
+          const orderRes = await fetch('/api/create-order', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ region: IS_INDIA ? 'IN' : 'GLOBAL' })
+          });
           if (!orderRes.ok) return false;
           const order = await orderRes.json();
           if (!order.orderId || !order.keyId) return false;
@@ -2613,27 +2711,7 @@
               });
               const vData = await verifyRes.json();
               if (vData && vData.verified) {
-                const key = (state.lastUserText || '').trim().toLowerCase();
-                if (key) {
-                  state.unlockedQuestions[key] = true;
-                  try {
-                    const liveCurated = await fetch('/api/calm-reply', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ text: state.lastUserText, language: state.langMode, mode: 'curated' })
-                    });
-                    if (liveCurated.ok) {
-                      const cData = await liveCurated.json();
-                      if (state.lastResponse && cData.plan) {
-                        state.lastResponse._livePlan = cData.plan;
-                      }
-                    }
-                  } catch (_) {}
-                } else {
-                  state.pendingSingleCredit = true;
-                }
-                if (state.lastResponse) renderCalmResult(state.lastResponse);
-                else updateProUI();
+                await unlockCurrentQuestionAfterPayment();
               }
             }
           });
@@ -2652,9 +2730,9 @@
         paySuccessBox.classList.add('hidden');
         paySuccessBox.classList.remove('flex');
         btnConfirmUpgrade.disabled = false;
-        payBtnLabel.textContent = 'Pay $4.99 USD & Unlock';
-        upiInrNote.textContent = 'Instant UPI verification • Approx. ₹419 INR ($4.99 USD)';
-        selectPaymentMethod(state.paymentMethod || 'card');
+        payBtnLabel.textContent = 'Pay ' + PRICE_FULL + ' & Unlock';
+        upiInrNote.textContent = 'Instant UPI verification • ₹499 INR';
+        selectPaymentMethod(IS_INDIA ? 'upi' : (state.paymentMethod || 'card'));
         upgradeModal.classList.remove('hidden');
         upgradeModal.classList.add('flex');
       }
